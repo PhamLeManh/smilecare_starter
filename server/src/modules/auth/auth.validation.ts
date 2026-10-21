@@ -1,0 +1,32 @@
+import { z } from 'zod';
+
+export const registerPatientSchema = z.object({
+  fullName: z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150),
+  phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng (9-11 số)'),
+  email: z.string().email('Email không đúng định dạng').optional().or(z.literal('')),
+  password: z.string().min(6, 'Mật khẩu phải từ 6 ký tự trở lên'),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER']).default('OTHER'),
+  dob: z.string().optional(),
+  address: z.string().optional(),
+});
+
+export const loginSchema = z.object({
+  identifier: z.string().min(1, 'Vui lòng nhập Email hoặc Số điện thoại'),
+  password: z.string().min(1, 'Vui lòng nhập Mật khẩu'),
+});
+
+export const inviteStaffSchema = z.object({
+  role: z.enum(['RECEPTIONIST', 'DENTIST', 'ADMIN']),
+  employeeCode: z.string().min(2, 'Mã nhân viên tối thiểu 2 ký tự').max(30),
+  fullName: z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150),
+  email: z.string().email('Email công việc không đúng định dạng'),
+  phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng').optional(),
+  specialty: z.string().optional(), // Dành cho bác sĩ
+  licenseNumber: z.string().optional(), // Số CCHN
+  department: z.string().optional(), // Dành cho nhân sự / lễ tân
+});
+
+export const activateAccountSchema = z.object({
+  token: z.string().min(10, 'Mã kích hoạt không hợp lệ'),
+  password: z.string().min(6, 'Mật khẩu mới phải từ 6 ký tự trở lên'),
+});

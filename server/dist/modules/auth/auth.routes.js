@@ -1,0 +1,19 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const auth_controller_1 = require("./auth.controller");
+const validate_middleware_1 = require("../../middlewares/validate.middleware");
+const auth_middleware_1 = require("../../middlewares/auth.middleware");
+const auth_validation_1 = require("./auth.validation");
+const router = (0, express_1.Router)();
+// 1. Đăng ký tài khoản bệnh nhân (Public)
+router.post('/register-patient', (0, validate_middleware_1.validateRequest)(auth_validation_1.registerPatientSchema), auth_controller_1.authController.registerPatient);
+// 2. Đăng nhập chung cho cả 4 phân hệ (Public)
+router.post('/login', (0, validate_middleware_1.validateRequest)(auth_validation_1.loginSchema), auth_controller_1.authController.login);
+// 3. Kích hoạt tài khoản dành cho Bác sĩ / Lễ tân qua Token (Public)
+router.post('/activate', (0, validate_middleware_1.validateRequest)(auth_validation_1.activateAccountSchema), auth_controller_1.authController.activate);
+// 4. Quản trị viên mời Bác sĩ / Lễ tân / Quản trị viên mới (Chỉ ADMIN)
+router.post('/invite-staff', auth_middleware_1.authenticateJWT, (0, auth_middleware_1.authorizeRoles)('ADMIN'), (0, validate_middleware_1.validateRequest)(auth_validation_1.inviteStaffSchema), auth_controller_1.authController.inviteStaff);
+// 5. Lấy thông tin tài khoản hiện tại (Protected - Bất kỳ ai đã đăng nhập)
+router.get('/me', auth_middleware_1.authenticateJWT, auth_controller_1.authController.getMe);
+exports.default = router;
