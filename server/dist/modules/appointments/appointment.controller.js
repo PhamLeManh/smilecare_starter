@@ -80,7 +80,8 @@ class AppointmentController {
             return (0, response_1.sendSuccess)(res, result, result.message);
         }
         catch (error) {
-            return (0, response_1.sendError)(res, error.message || 'Lỗi khi cập nhật trạng thái lịch hẹn', 400);
+            const statusCode = error.message?.includes('không tồn tại') ? 404 : 400;
+            return (0, response_1.sendError)(res, error.message || 'Lỗi khi cập nhật trạng thái lịch hẹn', statusCode);
         }
     }
     // PUT /api/appointments/:id/reschedule

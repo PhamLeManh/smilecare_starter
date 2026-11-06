@@ -103,28 +103,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let mockUser: AuthUser;
     if (role === 'PATIENT') {
       mockUser = {
-        id: 101,
+        id: 1,
         role: 'PATIENT',
         roleName: 'Bệnh nhân',
-        fullName: 'Nguyễn Bích Ngọc',
-        phone: '0901234567',
-        email: 'ngoc.patient@smilecare.vn',
+        fullName: 'Phạm Lê Mạnh',
+        phone: '0799079636',
+        email: 'phamlemanh07022005@gmail.com',
         patient: {
           id: 1,
-          patient_code: 'BN-2026-0101',
-          full_name: 'Nguyễn Bích Ngọc',
-          gender: 'FEMALE',
-          dob: '1998-05-12',
-          phone: '0901234567',
+          patient_code: 'BN-2026-0001',
+          full_name: 'Phạm Lê Mạnh',
+          gender: 'MALE',
+          dob: '2005-07-02',
+          phone: '0799079636',
         },
       };
     } else if (role === 'RECEPTIONIST') {
       mockUser = {
-        id: 202,
+        id: 2,
         role: 'RECEPTIONIST',
         roleName: 'Lễ tân phòng khám',
         fullName: 'Trần Thị Thu Thảo',
         email: 'thao.reception@smilecare.vn',
+        phone: '0902222222',
         staff: {
           id: 1,
           employee_code: 'LT-01',
@@ -133,26 +134,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     } else if (role === 'DENTIST') {
       mockUser = {
-        id: 303,
+        id: 3,
         role: 'DENTIST',
         roleName: 'Bác sĩ Nha khoa',
         fullName: 'ThS. BS. Nguyễn Hoàng Nam',
         email: 'nam.dentist@smilecare.vn',
+        phone: '0903333333',
         dentist: {
           id: 1,
           employee_code: 'BS-01',
-          specialty: 'Chỉnh nha & Implant',
+          specialty: 'Chuyên gia Chỉnh nha & Implant',
           license_number: 'CCHN-019283-HCM',
           room_number: 'Phòng 201',
         },
       };
     } else {
       mockUser = {
-        id: 999,
+        id: 4,
         role: 'ADMIN',
         roleName: 'Quản trị viên phòng khám',
         fullName: 'Lê Minh Tuấn (Admin)',
         email: 'admin@smilecare.vn',
+        phone: '0904444444',
       };
     }
 

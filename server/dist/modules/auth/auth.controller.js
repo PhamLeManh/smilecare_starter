@@ -56,7 +56,8 @@ class AuthController {
             return (0, response_1.sendSuccess)(res, profile, 'Lấy thông tin tài khoản thành công');
         }
         catch (error) {
-            return (0, response_1.sendError)(res, error.message || 'Không thể lấy thông tin người dùng', 400);
+            const statusCode = error.message?.includes('không tồn tại') ? 401 : 400;
+            return (0, response_1.sendError)(res, error.message || 'Không thể lấy thông tin người dùng', statusCode);
         }
     }
 }

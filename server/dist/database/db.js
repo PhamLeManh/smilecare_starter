@@ -21,6 +21,7 @@ exports.pool = promise_1.default.createPool({
     keepAliveInitialDelay: 0,
     timezone: '+07:00',
     charset: 'utf8mb4',
+    dateStrings: true,
 });
 async function testDbConnection() {
     try {

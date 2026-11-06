@@ -59,7 +59,8 @@ export class AuthController {
       const profile = await authService.getCurrentUserProfile(req.user.id);
       return sendSuccess(res, profile, 'Lấy thông tin tài khoản thành công');
     } catch (error: any) {
-      return sendError(res, error.message || 'Không thể lấy thông tin người dùng', 400);
+      const statusCode = error.message?.includes('không tồn tại') ? 401 : 400;
+      return sendError(res, error.message || 'Không thể lấy thông tin người dùng', statusCode);
     }
   }
 }

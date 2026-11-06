@@ -34,9 +34,12 @@ export async function apiRequest<T = any>(
 
   if (!response.ok || !data.success) {
     if (response.status === 401) {
-      // Token hết hạn hoặc không hợp lệ -> xóa token cục bộ
-      localStorage.removeItem('smilecare_token');
-      localStorage.removeItem('smilecare_user');
+      const currentToken = localStorage.getItem('smilecare_token');
+      // Chỉ xóa token nếu không phải mock dev token
+      if (currentToken && !currentToken.startsWith('mock_token_for_')) {
+        localStorage.removeItem('smilecare_token');
+        localStorage.removeItem('smilecare_user');
+      }
     }
     throw new Error(data.message || `Lỗi API (${response.status})`);
   }

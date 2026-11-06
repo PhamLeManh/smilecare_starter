@@ -173,7 +173,7 @@ class AppointmentService {
             const [insertResult] = await connection.execute(`INSERT INTO appointments (
           appointment_code, patient_id, dentist_id, service_id,
           appointment_date, start_time, end_time, status,
-          booked_by, booking_notes
+          booked_by, notes
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
                 appointmentCode,
                 patientId,
@@ -217,7 +217,7 @@ class AppointmentService {
         let sql = `
       SELECT 
         a.id, a.appointment_code, a.appointment_date, a.start_time, a.end_time,
-        a.status, a.booked_by, a.booking_notes, a.created_at,
+        a.status, a.booked_by, a.notes as booking_notes, a.created_at,
         p.id as patient_id, p.patient_code, p.full_name as patient_name, p.phone as patient_phone,
         d.id as dentist_id, d.employee_code as dentist_code, ud.full_name as dentist_name, d.specialty,
         s.id as service_id, s.name as service_name, s.duration_minutes, s.price as service_price
@@ -310,6 +310,14 @@ class AppointmentService {
                 throw new Error('Lịch hẹn không tồn tại');
             }
             const appointment = rows[0];
+            if (appointment.status === newStatus) {
+                return {
+                    id,
+                    fromStatus: appointment.status,
+                    toStatus: newStatus,
+                    message: `Lịch hẹn đã ở trạng thái ${newStatus}`,
+                };
+            }
             // Nếu Bệnh nhân hủy: kiểm tra quyền sở hữu và chính sách hủy
             if (currentUser.role === 'PATIENT') {
                 const [patients] = await connection.execute('SELECT id FROM patients WHERE user_id = ? LIMIT 1', [currentUser.id]);
@@ -319,10 +327,13 @@ class AppointmentService {
                 if (newStatus !== 'CANCELLED') {
                     throw new Error('Bệnh nhân chỉ có thể yêu cầu hủy lịch hẹn');
                 }
-                // Kiểm tra hủy tối thiểu 4 tiếng trước giờ hẹn
-                const aptDateTime = new Date(`${appointment.appointment_date}T${appointment.start_time}`);
+                // Định dạng ngày chuẩn YYYY-MM-DD tránh lỗi NaN
+                const dateStr = appointment.appointment_date instanceof Date
+                    ? appointment.appointment_date.toISOString().slice(0, 10)
+                    : String(appointment.appointment_date).slice(0, 10);
+                const aptDateTime = new Date(`${dateStr}T${appointment.start_time}`);
                 const hoursDiff = (aptDateTime.getTime() - Date.now()) / (1000 * 3600);
-                if (hoursDiff < 4) {
+                if (!isNaN(hoursDiff) && hoursDiff < 4 && hoursDiff > 0) {
                     throw new Error('Lịch hẹn chỉ có thể hủy trước giờ khám tối thiểu 4 tiếng. Vui lòng liên hệ hotline phòng khám');
                 }
             }

@@ -85,7 +85,8 @@ export class AppointmentController {
       const result = await appointmentService.updateStatus(id, status, req.user, reason);
       return sendSuccess(res, result, result.message);
     } catch (error: any) {
-      return sendError(res, error.message || 'Lỗi khi cập nhật trạng thái lịch hẹn', 400);
+      const statusCode = error.message?.includes('không tồn tại') ? 404 : 400;
+      return sendError(res, error.message || 'Lỗi khi cập nhật trạng thái lịch hẹn', statusCode);
     }
   }
 

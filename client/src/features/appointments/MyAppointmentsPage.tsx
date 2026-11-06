@@ -12,6 +12,8 @@ export const MyAppointmentsPage: React.FC = () => {
   const [cancelReason, setCancelReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
   // Fallback demo appointments for initial view or when db is not running
   const mockAppointments = [
     {
@@ -46,13 +48,13 @@ export const MyAppointmentsPage: React.FC = () => {
     setLoading(true);
     try {
       const data = await apiRequest<any[]>('/appointments');
-      if (data && data.length > 0) {
+      if (Array.isArray(data)) {
         setAppointments(data);
       } else {
-        setAppointments(mockAppointments);
+        setAppointments([]);
       }
     } catch {
-      setAppointments(mockAppointments);
+      setAppointments([]);
     } finally {
       setLoading(false);
     }
@@ -63,6 +65,8 @@ export const MyAppointmentsPage: React.FC = () => {
   }, [isAuthenticated]);
 
   const handleCancel = async (id: number) => {
+    setMessage(null);
+    setErrorMessage(null);
     try {
       await apiRequest(`/appointments/${id}/status`, {
         method: 'PATCH',
@@ -73,13 +77,10 @@ export const MyAppointmentsPage: React.FC = () => {
       });
       setMessage('Đã hủy lịch hẹn thành công');
       setCancellingId(null);
+      setCancelReason('');
       fetchAppointments();
     } catch (err: any) {
-      // Mock update if backend is offline
-      setAppointments((prev) =>
-        prev.map((apt) => (apt.id === id ? { ...apt, status: 'CANCELLED' } : apt))
-      );
-      setMessage('Đã hủy lịch hẹn thành công');
+      setErrorMessage(err.message || 'Không thể hủy lịch hẹn');
       setCancellingId(null);
     }
   };
@@ -121,6 +122,29 @@ export const MyAppointmentsPage: React.FC = () => {
       {message && (
         <div style={{ padding: '0.85rem 1rem', background: '#ecfdf5', color: '#065f46', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <CheckCircle2 size={18} /> {message}
+        </div>
+      )}
+
+      {errorMessage && (
+        <div style={{ padding: '0.85rem 1rem', background: '#fef2f2', color: '#991b1b', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <AlertTriangle size={18} /> {errorMessage}
+        </div>
+      )}
+
+      {appointments.length === 0 && !loading && (
+        <div className="glass-panel" style={{ padding: '3.5rem 2rem', textAlign: 'center' }}>
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', color: '#64748b' }}>
+            <Calendar size={32} />
+          </div>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1e293b', marginBottom: '0.5rem' }}>
+            Bạn chưa có lịch hẹn khám nào
+          </h3>
+          <p style={{ color: '#64748b', fontSize: '0.9rem', maxWidth: '420px', margin: '0 auto 1.5rem' }}>
+            Hãy đặt lịch hẹn trực tuyến ngay để được đội ngũ bác sĩ chuyên khoa SmileCare kiểm tra và chăm sóc sức khỏe răng miệng tận tình.
+          </p>
+          <Link to="/booking" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Calendar size={16} /> Đặt Lịch Hẹn Mới Ngay
+          </Link>
         </div>
       )}
 

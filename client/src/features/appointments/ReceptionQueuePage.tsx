@@ -87,11 +87,11 @@ export const ReceptionQueuePage: React.FC = () => {
   const fetchQueue = async () => {
     try {
       const res = await apiRequest<any>('/queue/today');
-      if (res && res.queue && res.queue.length > 0) {
+      if (res && Array.isArray(res.queue)) {
         setQueueList(res.queue);
       }
     } catch {
-      // Mock list remains
+      // Giữ mock list nếu backend chưa sẵn sàng
     }
   };
 
