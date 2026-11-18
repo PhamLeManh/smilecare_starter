@@ -50,19 +50,13 @@ export const BookingPage: React.FC = () => {
   // Form selections
   const [selectedService, setSelectedService] = useState<ServiceItem>({
     id: 1,
-    name: 'Khám Tổng Quát & Chụp X-Quang Panorex',
+    name: 'Khám tổng quát & Tư vấn',
     category: 'Khám & Chẩn đoán',
     durationMinutes: 30,
-    price: '150.000 đ',
+    price: '200.000 đ',
   });
 
-  const [selectedDentist, setSelectedDentist] = useState<DentistItem>({
-    id: 1,
-    fullName: 'ThS. BS. Nguyễn Hoàng Nam',
-    specialty: 'Chuyên gia Chỉnh nha & Cấy ghép Implant',
-    roomNumber: 'Phòng 201',
-    rating: 4.9,
-  });
+  const [selectedDentist, setSelectedDentist] = useState<DentistItem | null>(null);
 
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     const tomorrow = new Date();
@@ -87,22 +81,85 @@ export const BookingPage: React.FC = () => {
     { startTime: '16:00', endTime: '16:30', isAvailable: true },
   ]);
 
-  const serviceList: ServiceItem[] = [
-    { id: 1, name: 'Khám Tổng Quát & Chụp X-Quang Panorex', category: 'Khám & Chẩn đoán', durationMinutes: 30, price: '150.000 đ' },
-    { id: 2, name: 'Cạo Vôi Răng Siêu Âm & Đánh Bóng', category: 'Điều trị tổng quát', durationMinutes: 30, price: '250.000 đ' },
-    { id: 3, name: 'Trám Răng Thẩm Mỹ Composite', category: 'Điều trị tổng quát', durationMinutes: 45, price: '450.000 đ/răng' },
-    { id: 4, name: 'Tẩy Trắng Răng Laser Whitening', category: 'Nha khoa thẩm mỹ', durationMinutes: 45, price: '1.800.000 đ' },
-    { id: 5, name: 'Khám Tư Vấn Chỉnh Nha Niềng Răng', category: 'Chỉnh nha', durationMinutes: 60, price: 'Miễn phí' },
-    { id: 6, name: 'Khám Tư Vấn Cấy Ghép Trụ Implant', category: 'Implant', durationMinutes: 45, price: 'Miễn phí' },
-    { id: 7, name: 'Nhổ Răng Khôn Không Đau Piezotome', category: 'Tiểu phẫu', durationMinutes: 45, price: '1.500.000 đ/răng' },
-  ];
+  const [serviceList, setServiceList] = useState<ServiceItem[]>([
+    { id: 1, name: 'Khám tổng quát & Tư vấn', category: 'Khám & Chẩn đoán', durationMinutes: 30, price: '200.000 đ' },
+    { id: 2, name: 'Chụp phim X-quang Panorex', category: 'Khám & Chẩn đoán', durationMinutes: 15, price: '250.000 đ' },
+    { id: 3, name: 'Tẩy trắng răng Laser', category: 'Nha khoa thẩm mỹ', durationMinutes: 60, price: '2.500.000 đ' },
+    { id: 7, name: 'Cấy ghép Implant (1 trụ)', category: 'Cấy ghép Implant', durationMinutes: 90, price: '22.000.000 đ' },
+    { id: 8, name: 'Lấy cao răng siêu âm', category: 'Điều trị tổng quát', durationMinutes: 45, price: '350.000 đ' },
+    { id: 9, name: 'Trám răng Composite', category: 'Điều trị tổng quát', durationMinutes: 30, price: '450.000 đ' },
+    { id: 12, name: 'Nhổ răng khôn mọc lệch', category: 'Tiểu phẫu', durationMinutes: 60, price: '1.800.000 đ' },
+  ]);
 
-  const dentistList: DentistItem[] = [
-    { id: 1, fullName: 'ThS. BS. Nguyễn Hoàng Nam', specialty: 'Chuyên gia Chỉnh nha & Cấy ghép Implant', roomNumber: 'Phòng 201', rating: 4.9 },
-    { id: 2, fullName: 'BS. CKI. Lê Thị Mai Phương', specialty: 'Nha khoa Thẩm mỹ & Phục hình Răng sứ', roomNumber: 'Phòng 202', rating: 4.8 },
-    { id: 3, fullName: 'ThS. BS. Trần Quốc Dũng', specialty: 'Tiểu phẫu Răng khôn & Điều trị Nha chu', roomNumber: 'Phòng 103', rating: 5.0 },
-    { id: 4, fullName: 'BS. Đặng Hồng Phúc', specialty: 'Nha khoa Tổng quát & Khám dự phòng', roomNumber: 'Phòng 102', rating: 4.7 },
-  ];
+  const [dentistList, setDentistList] = useState<DentistItem[]>([]);
+
+  // Tự động tải danh sách Bác sĩ và Dịch vụ từ Backend
+  useEffect(() => {
+    const fetchServicesAndDentists = async () => {
+      try {
+        const [dentistsRes, servicesRes] = await Promise.allSettled([
+          apiRequest<any>('/dentists'),
+          apiRequest<any>('/services'),
+        ]);
+
+        if (dentistsRes.status === 'fulfilled' && dentistsRes.value) {
+          const rawData = dentistsRes.value?.data;
+          const list = Array.isArray(rawData?.data)
+            ? rawData.data
+            : Array.isArray(rawData)
+            ? rawData
+            : Array.isArray(dentistsRes.value)
+            ? dentistsRes.value
+            : [];
+          if (list.length > 0) {
+            const mappedDentists: DentistItem[] = list
+              .filter((d: any) => d.is_active !== 0 && d.status !== 'PENDING_ACTIVATION')
+              .map((d: any, idx: number) => ({
+                id: d.id,
+                fullName: d.full_name || d.fullName || 'Bác sĩ SmileCare',
+                specialty: d.specialty || 'Nha khoa tổng quát',
+                roomNumber: d.room_number || d.roomNumber || `Phòng 20${idx + 1}`,
+                rating: Number((4.7 + (idx % 4) * 0.1).toFixed(1)),
+              }));
+            if (mappedDentists.length > 0) {
+              setDentistList(mappedDentists);
+              setSelectedDentist(mappedDentists[0]);
+            }
+          }
+        }
+
+        if (servicesRes.status === 'fulfilled' && servicesRes.value) {
+          const rawData = servicesRes.value?.data;
+          const sList = Array.isArray(rawData?.data)
+            ? rawData.data
+            : Array.isArray(rawData)
+            ? rawData
+            : Array.isArray(servicesRes.value)
+            ? servicesRes.value
+            : [];
+          if (sList.length > 0) {
+            const mappedServices: ServiceItem[] = sList
+              .filter((s: any) => s.is_active !== 0)
+              .map((s: any) => ({
+                id: s.id,
+                name: s.name,
+                category: s.category || 'Khám & Điều trị',
+                durationMinutes: s.duration_minutes || s.durationMinutes || 30,
+                price: s.price ? `${Number(s.price).toLocaleString('vi-VN')} đ` : 'Liên hệ',
+              }));
+            if (mappedServices.length > 0) {
+              setServiceList(mappedServices);
+              setSelectedService(mappedServices[0]);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[Booking] Dùng danh mục mặc định:', err);
+      }
+    };
+
+    fetchServicesAndDentists();
+  }, []);
 
   // Tự động tải danh sách slot thực tế từ Backend
   useEffect(() => {
@@ -130,6 +187,10 @@ export const BookingPage: React.FC = () => {
 
   const handleConfirmBooking = async () => {
     setError(null);
+    if (!selectedDentist) {
+      setError('Vui lòng chọn bác sĩ trước khi xác nhận lịch hẹn.');
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -215,7 +276,7 @@ export const BookingPage: React.FC = () => {
               </div>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.8rem' }}>Bác sĩ phụ trách:</span>
-                <strong style={{ color: '#0f172a' }}>{selectedDentist.fullName}</strong>
+                <strong style={{ color: '#0f172a' }}>{selectedDentist?.fullName || 'Chưa chọn'}</strong>
               </div>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.8rem' }}>Ngày khám:</span>
@@ -363,58 +424,74 @@ export const BookingPage: React.FC = () => {
             Bước 2: Chọn Bác Sĩ Nha Khoa
           </h2>
           <div className="grid grid-cols-2 gap-4">
-            {dentistList.map((dentist) => {
-              const isSelected = selectedDentist.id === dentist.id;
-              return (
-                <div
-                  key={dentist.id}
-                  onClick={() => setSelectedDentist(dentist)}
-                  className="glass-panel"
-                  style={{
-                    padding: '1.5rem',
-                    cursor: 'pointer',
-                    border: isSelected ? '2px solid #0d9488' : '1px solid #e2e8f0',
-                    background: isSelected ? '#f0fdfa' : '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '1rem',
-                  }}
-                >
+            {dentistList.length === 0 ? (
+              <div className="glass-panel" style={{ gridColumn: 'span 2', padding: '3rem 2rem', textAlign: 'center' }}>
+                <p style={{ color: '#0f172a', fontWeight: 700, fontSize: '1.1rem', marginBottom: '0.5rem' }}>
+                  Hiện tại phòng khám chưa có bác sĩ nào trong hệ thống
+                </p>
+                <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
+                  Quản trị viên cần tạo tài khoản Bác sĩ trong trang Quản lý nhân sự trước khi thực hiện đặt lịch.
+                </p>
+              </div>
+            ) : (
+              dentistList.map((dentist) => {
+                const isSelected = selectedDentist?.id === dentist.id;
+                return (
                   <div
+                    key={dentist.id}
+                    onClick={() => setSelectedDentist(dentist)}
+                    className="glass-panel"
                     style={{
-                      width: '52px',
-                      height: '52px',
-                      borderRadius: '50%',
-                      background: 'linear-gradient(135deg, #0d9488 0%, #0284c7 100%)',
-                      color: '#fff',
+                      padding: '1.5rem',
+                      cursor: 'pointer',
+                      border: isSelected ? '2px solid #0d9488' : '1px solid #e2e8f0',
+                      background: isSelected ? '#f0fdfa' : '#ffffff',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '1.25rem',
-                      fontWeight: 700,
-                      flexShrink: 0,
+                      gap: '1rem',
                     }}
                   >
-                    {dentist.fullName.split(' ').slice(-1)[0][0]}
-                  </div>
-                  <div>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>{dentist.fullName}</h3>
-                    <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '0.2rem 0' }}>{dentist.specialty}</p>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.78rem' }}>
-                      <span className="badge badge-success">⭐ {dentist.rating} (Đánh giá cao)</span>
-                      <span style={{ color: '#64748b' }}>{dentist.roomNumber}</span>
+                    <div
+                      style={{
+                        width: '52px',
+                        height: '52px',
+                        borderRadius: '50%',
+                        background: 'linear-gradient(135deg, #0d9488 0%, #0284c7 100%)',
+                        color: '#fff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1.25rem',
+                        fontWeight: 700,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {dentist.fullName.split(' ').slice(-1)[0][0]}
+                    </div>
+                    <div>
+                      <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>{dentist.fullName}</h3>
+                      <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '0.2rem 0' }}>{dentist.specialty}</p>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.78rem' }}>
+                        <span className="badge badge-success">⭐ {dentist.rating} (Đánh giá cao)</span>
+                        <span style={{ color: '#64748b' }}>{dentist.roomNumber}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2rem' }}>
             <button onClick={() => setStep(1)} className="btn btn-secondary">
               <ArrowLeft size={16} /> Quay Lại
             </button>
-            <button onClick={() => setStep(3)} className="btn btn-primary" style={{ padding: '0.75rem 1.5rem' }}>
+            <button
+              onClick={() => setStep(3)}
+              className="btn btn-primary"
+              style={{ padding: '0.75rem 1.5rem' }}
+              disabled={!selectedDentist}
+            >
               Tiếp Tục Chọn Thời Gian <ArrowRight size={16} />
             </button>
           </div>
@@ -443,7 +520,7 @@ export const BookingPage: React.FC = () => {
             <div style={{ marginTop: '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                 <span className="form-label" style={{ marginBottom: 0 }}>
-                  Khung giờ khám với {selectedDentist.fullName} ({selectedService.durationMinutes} phút):
+                  Khung giờ khám với {selectedDentist?.fullName || 'Bác sĩ'} ({selectedService.durationMinutes} phút):
                 </span>
                 {loadingSlots && <span style={{ fontSize: '0.8rem', color: '#0d9488' }}>Đang tải giờ trống...</span>}
               </div>
@@ -512,10 +589,10 @@ export const BookingPage: React.FC = () => {
               <div>
                 <span style={{ fontSize: '0.8rem', color: '#64748b' }}>BÁC SĨ PHỤ TRÁCH:</span>
                 <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>
-                  {selectedDentist.fullName}
+                  {selectedDentist?.fullName || 'Chưa chọn'}
                 </div>
                 <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                  {selectedDentist.specialty} ({selectedDentist.roomNumber})
+                  {selectedDentist?.specialty || ''} {selectedDentist?.roomNumber ? `(${selectedDentist.roomNumber})` : ''}
                 </div>
               </div>
 

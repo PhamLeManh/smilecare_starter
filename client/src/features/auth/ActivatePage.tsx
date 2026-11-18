@@ -8,7 +8,7 @@ export const ActivatePage: React.FC = () => {
   const navigate = useNavigate();
   const tokenParam = searchParams.get('token') || '';
 
-  const [token, setToken] = useState(tokenParam || 'DEMO-ACTIVATE-TOKEN-2026');
+  const [token, setToken] = useState(tokenParam || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -43,13 +43,6 @@ export const ActivatePage: React.FC = () => {
     }
   };
 
-  const fillDemoData = () => {
-    setToken('DEMO-ACTIVATE-TOKEN-2026');
-    setPassword('123456');
-    setConfirmPassword('123456');
-    setError(null);
-  };
-
   return (
     <div style={{ minHeight: 'calc(100vh - 70px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2.5rem 1rem' }}>
       <div className="glass-panel" style={{ width: '100%', maxWidth: '480px', padding: '2.5rem' }}>
@@ -73,36 +66,6 @@ export const ActivatePage: React.FC = () => {
           <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
             Dành cho Bác sĩ Nha khoa & Nhân sự Lễ tân do Quản trị viên cấp
           </p>
-        </div>
-
-        {/* Quick Testing Helper */}
-        <div
-          style={{
-            background: '#f0fdfa',
-            border: '1px dashed #0d9488',
-            borderRadius: '8px',
-            padding: '0.85rem 1rem',
-            marginBottom: '1.25rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <div>
-              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f766e' }}>
-                💡 Tài khoản mẫu chờ kích hoạt:
-              </div>
-              <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.15rem' }}>
-                Bác sĩ: <strong>Nguyễn Văn Tiến</strong> (tien.dentist@smilecare.vn)
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={fillDemoData}
-              className="btn btn-secondary"
-              style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem', background: '#ffffff', color: '#0d9488', border: '1px solid #0d9488' }}
-            >
-              Điền mã & mật khẩu mẫu
-            </button>
-          </div>
         </div>
 
         {error && (

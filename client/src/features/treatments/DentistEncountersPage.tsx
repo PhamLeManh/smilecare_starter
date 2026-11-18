@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { FileText, Save, CheckCircle2, User, Plus, Pill } from 'lucide-react';
 
 export const DentistEncountersPage: React.FC = () => {
-  const [patientCode, setPatientCode] = useState('BN-2026-0042');
-  const [patientName, setPatientName] = useState('Hoàng Minh Tuấn');
-  const [chiefComplaint, setChiefComplaint] = useState('Đau nhức ê buốt vùng răng hàm dưới bên trái');
-  const [diagnosis, setDiagnosis] = useState('Sâu răng độ 3 lan vào tủy răng 36, viêm quanh chóp răng');
-  const [procedureNotes, setProcedureNotes] = useState('Mở tủy vi phẫu răng 36, đặt buồng tủy diệt khuẩn, hẹn buổi 2 đo chiều dài ống tủy');
-  const [prescription, setPrescription] = useState('1. Amoxicillin 500mg x 14 viên (Uống 1v x 2 lần/ngày sau ăn)\n2. Ibuprofen 400mg x 10 viên (Uống khi đau)\n3. Nước súc miệng Medoral 250ml');
+  const [patientCode, setPatientCode] = useState('');
+  const [patientName, setPatientName] = useState('');
+  const [chiefComplaint, setChiefComplaint] = useState('');
+  const [diagnosis, setDiagnosis] = useState('');
+  const [procedureNotes, setProcedureNotes] = useState('');
+  const [prescription, setPrescription] = useState('');
   const [success, setSuccess] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {

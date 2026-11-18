@@ -15,7 +15,7 @@ import {
 import { UserRole } from '../types/auth';
 
 export const PublicLayout: React.FC = () => {
-  const { user, isAuthenticated, logout, switchRoleDev } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const location = useLocation();
 
   const getPortalLink = () => {
@@ -53,29 +53,6 @@ export const PublicLayout: React.FC = () => {
           <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
             <MapPin size={13} color="#2dd4bf" /> 123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh
           </span>
-        </div>
-
-        {/* Quick Role Switcher Bar for Review / Testing */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <span style={{ color: '#cbd5e1', fontSize: '0.75rem', fontWeight: 600 }}>Test Phân Hệ:</span>
-          {(['PATIENT', 'RECEPTIONIST', 'DENTIST', 'ADMIN'] as UserRole[]).map((r) => (
-            <button
-              key={r}
-              onClick={() => switchRoleDev(r)}
-              style={{
-                fontSize: '0.72rem',
-                padding: '0.15rem 0.45rem',
-                borderRadius: '4px',
-                border: user?.role === r ? '1px solid #2dd4bf' : '1px solid #334155',
-                background: user?.role === r ? '#0d9488' : '#1e293b',
-                color: '#ffffff',
-                cursor: 'pointer',
-                fontWeight: user?.role === r ? '700' : '400',
-              }}
-            >
-              {r === 'PATIENT' ? 'Bệnh nhân' : r === 'RECEPTIONIST' ? 'Lễ tân' : r === 'DENTIST' ? 'Bác sĩ' : 'Quản trị'}
-            </button>
-          ))}
         </div>
       </div>
 

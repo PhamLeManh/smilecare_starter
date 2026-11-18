@@ -5,15 +5,21 @@ import { Sparkles, Lock, Mail, ArrowRight, CheckCircle2, ShieldAlert } from 'luc
 import { UserRole } from '../../types/auth';
 
 export const LoginPage: React.FC = () => {
-  const { login, switchRoleDev } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') || '/';
 
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
+  const [identifier, setIdentifier] = useState('admin@smilecare.vn');
+  const [password, setPassword] = useState('123456');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const fillAdminAccount = () => {
+    setIdentifier('admin@smilecare.vn');
+    setPassword('123456');
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,14 +42,6 @@ export const LoginPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleQuickRole = (role: UserRole) => {
-    switchRoleDev(role);
-    if (role === 'PATIENT') navigate('/my-appointments');
-    else if (role === 'RECEPTIONIST') navigate('/reception');
-    else if (role === 'DENTIST') navigate('/dentist');
-    else if (role === 'ADMIN') navigate('/admin');
   };
 
   return (
@@ -92,6 +90,38 @@ export const LoginPage: React.FC = () => {
             <span>{error}</span>
           </div>
         )}
+
+        {/* Quick Admin Helper Card */}
+        <div
+          style={{
+            background: '#f0fdfa',
+            border: '1px solid #ccfbf1',
+            borderRadius: '8px',
+            padding: '0.85rem 1rem',
+            marginBottom: '1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.5rem',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f766e' }}>
+              🛡️ Tài khoản Quản Trị Viên (Admin):
+            </div>
+            <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.2rem' }}>
+              <strong>admin@smilecare.vn</strong> • Mật khẩu: <strong>123456</strong>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={fillAdminAccount}
+            className="btn btn-secondary"
+            style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem', background: '#ffffff', color: '#0d9488', border: '1px solid #0d9488', whiteSpace: 'nowrap' }}
+          >
+            Điền nhanh
+          </button>
+        </div>
 
         {/* Regular Login Form */}
         <form onSubmit={handleSubmit}>
@@ -142,51 +172,6 @@ export const LoginPage: React.FC = () => {
           <Link to="/register" style={{ color: '#0d9488', fontWeight: 700 }}>
             Đăng ký ngay
           </Link>
-        </div>
-
-        {/* Quick Testing Role Switcher */}
-        <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid #e2e8f0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
-            <CheckCircle2 size={15} color="#0d9488" />
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
-              HOẶC VÀO TRỰC TIẾP PHÂN HỆ ĐỂ TRẢI NGHIỆM:
-            </span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-            <button
-              type="button"
-              onClick={() => handleQuickRole('PATIENT')}
-              className="btn btn-secondary"
-              style={{ fontSize: '0.8rem', padding: '0.5rem', justifyContent: 'flex-start' }}
-            >
-              🧑 A. Bệnh Nhân
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickRole('RECEPTIONIST')}
-              className="btn btn-secondary"
-              style={{ fontSize: '0.8rem', padding: '0.5rem', justifyContent: 'flex-start' }}
-            >
-              📋 B. Lễ Tân
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickRole('DENTIST')}
-              className="btn btn-secondary"
-              style={{ fontSize: '0.8rem', padding: '0.5rem', justifyContent: 'flex-start' }}
-            >
-              👨‍⚕️ C. Bác Sĩ Nha Khoa
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickRole('ADMIN')}
-              className="btn btn-secondary"
-              style={{ fontSize: '0.8rem', padding: '0.5rem', justifyContent: 'flex-start' }}
-            >
-              ⚙️ D. Quản Trị Viên
-            </button>
-          </div>
         </div>
       </div>
     </div>

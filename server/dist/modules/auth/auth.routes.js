@@ -16,4 +16,12 @@ router.post('/activate', (0, validate_middleware_1.validateRequest)(auth_validat
 router.post('/invite-staff', auth_middleware_1.authenticateJWT, (0, auth_middleware_1.authorizeRoles)('ADMIN'), (0, validate_middleware_1.validateRequest)(auth_validation_1.inviteStaffSchema), auth_controller_1.authController.inviteStaff);
 // 5. Lấy thông tin tài khoản hiện tại (Protected - Bất kỳ ai đã đăng nhập)
 router.get('/me', auth_middleware_1.authenticateJWT, auth_controller_1.authController.getMe);
+// 6. Lấy danh sách tất cả nhân sự (Chỉ ADMIN)
+router.get('/users', auth_middleware_1.authenticateJWT, (0, auth_middleware_1.authorizeRoles)('ADMIN'), auth_controller_1.authController.listUsers);
+// 7. Cập nhật thông tin nhân sự (Chỉ ADMIN)
+router.put('/users/:id', auth_middleware_1.authenticateJWT, (0, auth_middleware_1.authorizeRoles)('ADMIN'), (0, validate_middleware_1.validateRequest)(auth_validation_1.updateUserSchema), auth_controller_1.authController.updateUser);
+// 8. Khóa / Mở khóa tài khoản nhân sự (Chỉ ADMIN)
+router.patch('/users/:id/status', auth_middleware_1.authenticateJWT, (0, auth_middleware_1.authorizeRoles)('ADMIN'), auth_controller_1.authController.updateUserStatus);
+// 9. Xóa tài khoản nhân sự (Chỉ ADMIN)
+router.delete('/users/:id', auth_middleware_1.authenticateJWT, (0, auth_middleware_1.authorizeRoles)('ADMIN'), auth_controller_1.authController.deleteUser);
 exports.default = router;

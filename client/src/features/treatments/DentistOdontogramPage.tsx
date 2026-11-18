@@ -8,18 +8,9 @@ interface ToothStatus {
 }
 
 export const DentistOdontogramPage: React.FC = () => {
-  const [selectedPatient, setSelectedPatient] = useState('Hoàng Minh Tuấn (BN-2026-0042)');
-  const [selectedTooth, setSelectedTooth] = useState<number | null>(36);
-  const [toothData, setToothData] = useState<Record<number, ToothStatus>>({
-    36: { number: 36, condition: 'CARIES', note: 'Sâu ngà kẽ gần, ê buốt lạnh' },
-    46: { number: 46, condition: 'FILLED', note: 'Đã trám composite cách đây 2 năm' },
-    16: { number: 16, condition: 'CROWN', note: 'Răng sứ Cercon HT' },
-    26: { number: 26, condition: 'IMPLANT', note: 'Trụ Straumann Thụy Sĩ' },
-    18: { number: 18, condition: 'EXTRACTION_INDICATED', note: 'Răng khôn mọc lệch má, hay nhét thức ăn' },
-    28: { number: 28, condition: 'EXTRACTION_INDICATED', note: 'Răng khôn mọc ngang' },
-    38: { number: 38, condition: 'MISSING', note: 'Đã nhổ' },
-    48: { number: 48, condition: 'CARIES', note: 'Sâu mặt nhai' },
-  });
+  const [selectedPatient, setSelectedPatient] = useState('');
+  const [selectedTooth, setSelectedTooth] = useState<number | null>(null);
+  const [toothData, setToothData] = useState<Record<number, ToothStatus>>({});
 
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
 

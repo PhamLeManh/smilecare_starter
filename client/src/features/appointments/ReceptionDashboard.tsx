@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import {
@@ -6,20 +6,52 @@ import {
   Calendar,
   Clock,
   UserPlus,
-  CheckCircle2,
-  AlertCircle,
   ArrowRight,
   PhoneIncoming,
+  CalendarCheck,
 } from 'lucide-react';
+import { apiRequest } from '../../services/api';
 
 export const ReceptionDashboard: React.FC = () => {
   const { user } = useAuth();
+  const [incomingPatients, setIncomingPatients] = useState<any[]>([]);
+  const [stats, setStats] = useState({
+    todayTotal: 0,
+    checkedIn: 0,
+    waiting: 0,
+    completed: 0,
+  });
 
-  const stats = [
-    { label: 'Lịch hẹn hôm nay', value: '28', change: '8 ca sáng, 20 ca chiều', color: '#0284c7' },
-    { label: 'Đã check-in tiếp đón', value: '14', change: 'Đang trong phòng khám / chờ', color: '#0d9488' },
-    { label: 'Bệnh nhân đang chờ', value: '4', change: 'Thời gian chờ TB: 12 phút', color: '#f59e0b' },
-    { label: 'Đã hoàn tất khám', value: '10', change: 'Đã xuất phiếu thu', color: '#10b981' },
+  useEffect(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    // Fetch today's appointments
+    apiRequest<any>(`/appointments?date=${today}`)
+      .then((res) => {
+        const list = Array.isArray(res?.data?.data)
+          ? res.data.data
+          : Array.isArray(res?.data)
+          ? res.data
+          : Array.isArray(res)
+          ? res
+          : [];
+        setIncomingPatients(list.slice(0, 5));
+        setStats({
+          todayTotal: list.length,
+          checkedIn: list.filter((a: any) => a.status === 'CHECKED_IN' || a.status === 'IN_PROGRESS').length,
+          waiting: list.filter((a: any) => a.status === 'CHECKED_IN').length,
+          completed: list.filter((a: any) => a.status === 'COMPLETED').length,
+        });
+      })
+      .catch(() => {
+        setIncomingPatients([]);
+      });
+  }, []);
+
+  const statCards = [
+    { label: 'Lịch hẹn hôm nay', value: String(stats.todayTotal), change: 'Tổng lịch hẹn trong ngày', color: '#0284c7' },
+    { label: 'Đã check-in tiếp đón', value: String(stats.checkedIn), change: 'Đang trong phòng / chờ', color: '#0d9488' },
+    { label: 'Bệnh nhân đang chờ', value: String(stats.waiting), change: 'Chờ phân phòng khám', color: '#f59e0b' },
+    { label: 'Đã hoàn tất khám', value: String(stats.completed), change: 'Đã hoàn tất phiên khám', color: '#10b981' },
   ];
 
   return (
@@ -30,7 +62,7 @@ export const ReceptionDashboard: React.FC = () => {
             Bảng Điều Phối Ca Trực Lễ Tân
           </h1>
           <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-            Chào mừng {user?.fullName}! Ca trực: Sáng & Chiều • Phòng khám SmileCare Trung Tâm
+            Chào mừng {user?.fullName || 'Lễ tân'}! Phòng khám SmileCare Trung Tâm
           </p>
         </div>
 
@@ -46,7 +78,7 @@ export const ReceptionDashboard: React.FC = () => {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-4 gap-6" style={{ marginBottom: '2rem' }}>
-        {stats.map((s, idx) => (
+        {statCards.map((s, idx) => (
           <div key={idx} className="glass-panel" style={{ padding: '1.5rem' }}>
             <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>{s.label}</div>
             <div style={{ fontSize: '2.25rem', fontWeight: 800, color: s.color, margin: '0.25rem 0' }}>
@@ -71,37 +103,40 @@ export const ReceptionDashboard: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {[
-              { time: '11:30', name: 'Nguyễn Văn Hải', code: 'LH-20261020-011', doctor: 'BS. Nam', service: 'Cắt chỉ răng khôn' },
-              { time: '13:30', name: 'Trần Thị Thu Hà', code: 'LH-20261020-012', doctor: 'BS. Phương', service: 'Thử sườn răng sứ Cercon' },
-              { time: '14:00', name: 'Lê Minh Trí', code: 'LH-20261020-013', doctor: 'BS. Dũng', service: 'Khám răng khôn mọc lệch' },
-            ].map((p, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 1rem',
-                  background: '#f8fafc',
-                  borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
-                }}
-              >
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ fontWeight: 700, color: '#0284c7', fontSize: '0.9rem' }}>{p.time}</span>
-                    <strong style={{ color: '#0f172a', fontSize: '0.95rem' }}>{p.name}</strong>
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                    {p.service} • Phụ trách: {p.doctor}
-                  </div>
-                </div>
-                <Link to="/reception/queue" className="btn btn-outline" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
-                  Check-in
-                </Link>
+            {incomingPatients.length === 0 ? (
+              <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+                <CalendarCheck size={28} style={{ margin: '0 auto 0.5rem auto', color: '#94a3b8' }} />
+                Chưa có lịch hẹn nào sắp đến hôm nay
               </div>
-            ))}
+            ) : (
+              incomingPatients.map((p, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.85rem 1rem',
+                    background: '#f8fafc',
+                    borderRadius: '8px',
+                    border: '1px solid #e2e8f0',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ fontWeight: 700, color: '#0284c7', fontSize: '0.9rem' }}>{p.start_time?.slice(0, 5)}</span>
+                      <strong style={{ color: '#0f172a', fontSize: '0.95rem' }}>{p.patient_name || p.patientName}</strong>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                      {p.service_name || p.serviceName} • Phụ trách: {p.dentist_name || p.dentistName}
+                    </div>
+                  </div>
+                  <Link to="/reception/queue" className="btn btn-outline" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
+                    Check-in
+                  </Link>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -115,7 +150,7 @@ export const ReceptionDashboard: React.FC = () => {
           </div>
 
           <p style={{ fontSize: '0.875rem', color: '#64748b', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-            Tạo nhanh hồ sơ bệnh nhân mới và đặt lịch khám tức thời khi khách gọi đến hotline 1900 6868 hoặc trực tiếp vào quầy lễ tân.
+            Tạo nhanh hồ sơ bệnh nhân mới và đặt lịch khám tức thời khi khách gọi đến hotline hoặc trực tiếp vào quầy lễ tân.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>

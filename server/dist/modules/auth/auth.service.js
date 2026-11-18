@@ -312,6 +312,114 @@ class AuthService {
             ...profileData,
         };
     }
+    // 6. ADMIN: LẤY DANH SÁCH TẤT CẢ NHÂN SỰ (không bao gồm bệnh nhân)
+    async listAllStaff() {
+        const [rows] = await db_1.pool.execute(`SELECT
+         u.id,
+         u.email,
+         u.phone,
+         u.full_name,
+         u.status,
+         r.code as role_code,
+         r.name as role_name,
+         COALESCE(d.employee_code, s.employee_code) as employee_code,
+         d.specialty,
+         s.department,
+         COALESCE(d.is_active, s.is_active) as is_active
+       FROM users u
+       JOIN roles r ON u.role_id = r.id
+       LEFT JOIN dentists d ON d.user_id = u.id
+       LEFT JOIN staff s ON s.user_id = u.id
+       WHERE r.code IN ('DENTIST', 'RECEPTIONIST', 'ADMIN')
+       ORDER BY r.code, u.full_name`);
+        return rows;
+    }
+    // 7. ADMIN: CẬP NHẬT THÔNG TIN NHÂN SỰ
+    async updateUser(targetId, requesterId, data) {
+        if (targetId === requesterId) {
+            // Admin tự sửa chính mình — cho phép chỉ cập nhật users table
+        }
+        const connection = await db_1.pool.getConnection();
+        try {
+            await connection.beginTransaction();
+            // Lấy role của target user
+            const [userRows] = await connection.execute(`SELECT u.id, r.code as role_code FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id = ? LIMIT 1`, [targetId]);
+            if (userRows.length === 0)
+                throw new Error('Người dùng không tồn tại');
+            const roleCode = userRows[0].role_code;
+            // Cập nhật bảng users
+            if (data.fullName || data.phone !== undefined) {
+                const fields = [];
+                const values = [];
+                if (data.fullName) {
+                    fields.push('full_name = ?');
+                    values.push(data.fullName);
+                }
+                if (data.phone !== undefined) {
+                    fields.push('phone = ?');
+                    values.push(data.phone || null);
+                }
+                if (fields.length > 0) {
+                    values.push(targetId);
+                    await connection.execute(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, values);
+                }
+            }
+            // Cập nhật bảng profile phụ theo role
+            if (roleCode === 'DENTIST' && data.specialty) {
+                await connection.execute('UPDATE dentists SET specialty = ? WHERE user_id = ?', [data.specialty, targetId]);
+            }
+            else if ((roleCode === 'RECEPTIONIST' || roleCode === 'ADMIN') && data.department) {
+                await connection.execute('UPDATE staff SET department = ? WHERE user_id = ?', [data.department, targetId]);
+            }
+            await connection.commit();
+            return { updated: true };
+        }
+        catch (error) {
+            await connection.rollback();
+            throw error;
+        }
+        finally {
+            connection.release();
+        }
+    }
+    // 8. ADMIN: KHÓA / MỞ KHÓA TÀI KHOẢN
+    async updateUserStatus(targetId, requesterId, newStatus) {
+        if (targetId === requesterId)
+            throw new Error('Không thể khóa tài khoản của chính mình');
+        const [result] = await db_1.pool.execute(`UPDATE users SET status = ? WHERE id = ? AND id != ?`, [newStatus, targetId, requesterId]);
+        if (result.affectedRows === 0)
+            throw new Error('Người dùng không tồn tại hoặc không thể thao tác');
+        return { updated: true, status: newStatus };
+    }
+    // 9. ADMIN: XÓA TÀI KHOẢN NHÂN SỰ (cascade dentists/staff via FK or manual)
+    async deleteUser(targetId, requesterId) {
+        if (targetId === requesterId)
+            throw new Error('Không thể xóa tài khoản của chính mình');
+        const connection = await db_1.pool.getConnection();
+        try {
+            await connection.beginTransaction();
+            // Kiểm tra user tồn tại và không phải bệnh nhân
+            const [userRows] = await connection.execute(`SELECT u.id, r.code as role_code FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id = ? LIMIT 1`, [targetId]);
+            if (userRows.length === 0)
+                throw new Error('Người dùng không tồn tại');
+            if (userRows[0].role_code === 'PATIENT')
+                throw new Error('Không thể xóa tài khoản bệnh nhân từ đây');
+            // Xóa các bản ghi liên quan (nếu FK không có CASCADE)
+            await connection.execute('DELETE FROM user_tokens WHERE user_id = ?', [targetId]);
+            await connection.execute('DELETE FROM dentists WHERE user_id = ?', [targetId]);
+            await connection.execute('DELETE FROM staff WHERE user_id = ?', [targetId]);
+            await connection.execute('DELETE FROM users WHERE id = ?', [targetId]);
+            await connection.commit();
+            return { deleted: true };
+        }
+        catch (error) {
+            await connection.rollback();
+            throw error;
+        }
+        finally {
+            connection.release();
+        }
+    }
 }
 exports.AuthService = AuthService;
 exports.authService = new AuthService();

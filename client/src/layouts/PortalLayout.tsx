@@ -21,7 +21,7 @@ import {
 import { UserRole } from '../types/auth';
 
 export const PortalLayout: React.FC = () => {
-  const { user, logout, switchRoleDev } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -134,39 +134,6 @@ export const PortalLayout: React.FC = () => {
             </NavLink>
           ))}
         </nav>
-
-        {/* Role Quick Switcher in Sidebar (Dev Helper) */}
-        <div style={{ padding: '0.85rem 1rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700, marginBottom: '0.4rem' }}>
-            CHUYỂN PHÂN HỆ TEST:
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-            {(['PATIENT', 'RECEPTIONIST', 'DENTIST', 'ADMIN'] as UserRole[]).map((r) => (
-              <button
-                key={r}
-                onClick={() => {
-                  switchRoleDev(r);
-                  if (r === 'PATIENT') navigate('/my-appointments');
-                  else if (r === 'RECEPTIONIST') navigate('/reception');
-                  else if (r === 'DENTIST') navigate('/dentist');
-                  else navigate('/admin');
-                }}
-                style={{
-                  fontSize: '0.7rem',
-                  padding: '0.3rem',
-                  borderRadius: '4px',
-                  border: user?.role === r ? `1.5px solid ${portal.color}` : '1px solid #cbd5e1',
-                  background: user?.role === r ? '#ffffff' : '#f1f5f9',
-                  color: user?.role === r ? portal.color : '#475569',
-                  fontWeight: user?.role === r ? 700 : 500,
-                  cursor: 'pointer',
-                }}
-              >
-                {r === 'PATIENT' ? 'Bệnh nhân' : r === 'RECEPTIONIST' ? 'Lễ tân' : r === 'DENTIST' ? 'Bác sĩ' : 'Quản trị'}
-              </button>
-            ))}
-          </div>
-        </div>
 
         {/* Back to Patient Website & Logout */}
         <div style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

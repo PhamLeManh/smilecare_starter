@@ -64,35 +64,83 @@ async function runSeeds() {
         else {
             await connection.execute('UPDATE staff SET user_id = ?, is_active = 1 WHERE id = ?', [receptionUserId, existingStaff[0].id]);
         }
-        // 3.3 BÁC SĨ (DENTIST, user_id = 3)
-        const [dentistUsers] = await connection.execute('SELECT id FROM users WHERE email = ? LIMIT 1', ['nam.dentist@smilecare.vn']);
-        let dentistUserId;
-        if (dentistUsers.length === 0) {
-            const [uRes] = await connection.execute(`INSERT INTO users (role_id, email, phone, password_hash, full_name, status, phone_verified_at)
-         VALUES (?, 'nam.dentist@smilecare.vn', '0903333333', ?, 'ThS. BS. Nguyễn Hoàng Nam', 'ACTIVE', NOW())`, [roleMap['DENTIST'], passwordHash]);
-            dentistUserId = uRes.insertId;
-        }
-        else {
-            dentistUserId = dentistUsers[0].id;
-            await connection.execute('UPDATE users SET password_hash = ?, status = "ACTIVE" WHERE id = ?', [passwordHash, dentistUserId]);
-        }
-        const [existingDentist] = await connection.execute('SELECT id FROM dentists WHERE user_id = ? OR employee_code = ? LIMIT 1', [dentistUserId, 'BS-01']);
-        let dentistId;
-        if (existingDentist.length === 0) {
-            const [dRes] = await connection.execute(`INSERT INTO dentists (user_id, employee_code, specialty, license_number, experience_years, consultation_fee, room_number, is_active)
-         VALUES (?, 'BS-01', 'Chuyên gia Chỉnh nha & Implant', 'CCHN-019283-HCM', 16, 200000, 'Phòng 201', 1)`, [dentistUserId]);
-            dentistId = dRes.insertId;
-        }
-        else {
-            dentistId = existingDentist[0].id;
-            await connection.execute('UPDATE dentists SET user_id = ?, is_active = 1 WHERE id = ?', [dentistUserId, dentistId]);
-        }
-        // Lịch làm việc cho bác sĩ (Thứ 2 đến Thứ 7, 08:00 - 17:30)
-        for (let day = 1; day <= 6; day++) {
-            const [existingSched] = await connection.execute('SELECT id FROM dentist_schedules WHERE dentist_id = ? AND day_of_week = ?', [dentistId, day]);
-            if (existingSched.length === 0) {
-                await connection.execute(`INSERT INTO dentist_schedules (dentist_id, day_of_week, start_time, end_time, slot_duration_minutes, is_active)
-           VALUES (?, ?, '08:00:00', '17:30:00', 30, 1)`, [dentistId, day]);
+        // 3.3 BÁC SĨ (DENTISTS - Danh sách 4 bác sĩ chuyên khoa chủ chốt)
+        const doctors = [
+            {
+                code: 'BS-01',
+                fullName: 'ThS. BS. Nguyễn Hoàng Nam',
+                email: 'nam.dentist@smilecare.vn',
+                phone: '0903333333',
+                specialty: 'Chuyên gia Chỉnh nha & Implant',
+                license: 'CCHN-019283-HCM',
+                experience: 16,
+                room: 'Phòng 201',
+            },
+            {
+                code: 'BS-02',
+                fullName: 'BS. CKI. Lê Thị Mai Phương',
+                email: 'phuong.dentist@smilecare.vn',
+                phone: '0903333334',
+                specialty: 'Nha khoa Thẩm mỹ & Phục hình Răng sứ',
+                license: 'CCHN-028391-HCM',
+                experience: 12,
+                room: 'Phòng 202',
+            },
+            {
+                code: 'BS-03',
+                fullName: 'ThS. BS. Trần Quốc Dũng',
+                email: 'dung.dentist@smilecare.vn',
+                phone: '0903333335',
+                specialty: 'Tiểu phẫu Răng khôn & Điều trị Nha chu',
+                license: 'CCHN-037281-HCM',
+                experience: 14,
+                room: 'Phòng 103',
+            },
+            {
+                code: 'BS-04',
+                fullName: 'BS. Đặng Hồng Phúc',
+                email: 'phuc.dentist@smilecare.vn',
+                phone: '0903333336',
+                specialty: 'Nha khoa Tổng quát & Khám dự phòng',
+                license: 'CCHN-046182-HCM',
+                experience: 8,
+                room: 'Phòng 102',
+            },
+        ];
+        let dentistId = 1;
+        for (const doc of doctors) {
+            const [docUsers] = await connection.execute('SELECT id FROM users WHERE email = ? LIMIT 1', [doc.email]);
+            let docUserId;
+            if (docUsers.length === 0) {
+                const [uRes] = await connection.execute(`INSERT INTO users (role_id, email, phone, password_hash, full_name, status, phone_verified_at)
+           VALUES (?, ?, ?, ?, ?, 'ACTIVE', NOW())`, [roleMap['DENTIST'], doc.email, doc.phone, passwordHash, doc.fullName]);
+                docUserId = uRes.insertId;
+            }
+            else {
+                docUserId = docUsers[0].id;
+                await connection.execute('UPDATE users SET password_hash = ?, status = "ACTIVE" WHERE id = ?', [passwordHash, docUserId]);
+            }
+            const [existingDoc] = await connection.execute('SELECT id FROM dentists WHERE user_id = ? OR employee_code = ? LIMIT 1', [docUserId, doc.code]);
+            let curDentistId;
+            if (existingDoc.length === 0) {
+                const [dRes] = await connection.execute(`INSERT INTO dentists (user_id, employee_code, specialty, license_number, experience_years, consultation_fee, room_number, is_active)
+           VALUES (?, ?, ?, ?, ?, 200000, ?, 1)`, [docUserId, doc.code, doc.specialty, doc.license, doc.experience, doc.room]);
+                curDentistId = dRes.insertId;
+            }
+            else {
+                curDentistId = existingDoc[0].id;
+                await connection.execute('UPDATE dentists SET user_id = ?, specialty = ?, room_number = ?, is_active = 1 WHERE id = ?', [docUserId, doc.specialty, doc.room, curDentistId]);
+            }
+            if (doc.code === 'BS-01') {
+                dentistId = curDentistId;
+            }
+            // Lịch làm việc cho từng bác sĩ (Thứ 2 đến Thứ 7, 08:00 - 17:30)
+            for (let day = 1; day <= 6; day++) {
+                const [existingSched] = await connection.execute('SELECT id FROM dentist_schedules WHERE dentist_id = ? AND day_of_week = ?', [curDentistId, day]);
+                if (existingSched.length === 0) {
+                    await connection.execute(`INSERT INTO dentist_schedules (dentist_id, day_of_week, start_time, end_time, slot_duration_minutes, is_active)
+             VALUES (?, ?, '08:00:00', '17:30:00', 30, 1)`, [curDentistId, day]);
+                }
             }
         }
         // 3.4 QUẢN TRỊ VIÊN (ADMIN, user_id = 4)

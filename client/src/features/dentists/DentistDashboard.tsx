@@ -1,10 +1,25 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { Calendar, Activity, HeartHandshake, CheckCircle2, Clock, User, ArrowRight } from 'lucide-react';
+import { Calendar, Activity, Clock, User, ArrowRight, UserCheck } from 'lucide-react';
+import { apiRequest } from '../../services/api';
 
 export const DentistDashboard: React.FC = () => {
   const { user } = useAuth();
+  const [queueItems, setQueueItems] = useState<any[]>([]);
+
+  useEffect(() => {
+    // Fetch queue for today
+    apiRequest<any>('/queue/today')
+      .then((res) => {
+        if (res && Array.isArray(res.queue)) {
+          setQueueItems(res.queue);
+        } else {
+          setQueueItems([]);
+        }
+      })
+      .catch(() => setQueueItems([]));
+  }, []);
 
   return (
     <div>
@@ -14,7 +29,7 @@ export const DentistDashboard: React.FC = () => {
             Bàn Khám Lâm Sàng — {user?.fullName || 'Bác Sĩ'}
           </h1>
           <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-            Chuyên khoa: <strong style={{ color: '#0d9488' }}>{user?.dentist?.specialty || 'Chỉnh nha & Implant'}</strong> • Phòng 201 • Ca làm việc: Sáng & Chiều
+            Chuyên khoa: <strong style={{ color: '#0d9488' }}>{user?.dentist?.specialty || 'Nha khoa tổng quát'}</strong>
           </p>
         </div>
 
@@ -32,22 +47,26 @@ export const DentistDashboard: React.FC = () => {
       <div className="grid grid-cols-4 gap-6" style={{ marginBottom: '2rem' }}>
         <div className="glass-panel" style={{ padding: '1.5rem' }}>
           <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Lịch hẹn hôm nay</div>
-          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#0d9488', margin: '0.25rem 0' }}>8</div>
-          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>5 ca tái khám, 3 ca mới</div>
+          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#0d9488', margin: '0.25rem 0' }}>{queueItems.length}</div>
+          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Dữ liệu theo ca trực</div>
         </div>
         <div className="glass-panel" style={{ padding: '1.5rem' }}>
           <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Bệnh nhân chờ ngoài phòng</div>
-          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#f59e0b', margin: '0.25rem 0' }}>2</div>
+          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#f59e0b', margin: '0.25rem 0' }}>
+            {queueItems.filter((q) => q.status === 'WAITING' || q.status === 'CALLED').length}
+          </div>
           <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Đã check-in tại quầy</div>
         </div>
         <div className="glass-panel" style={{ padding: '1.5rem' }}>
           <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Phác đồ đang theo dõi</div>
-          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#0284c7', margin: '0.25rem 0' }}>34</div>
-          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Niềng răng & Implant nhiều buổi</div>
+          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#0284c7', margin: '0.25rem 0' }}>0</div>
+          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Lộ trình điều trị</div>
         </div>
         <div className="glass-panel" style={{ padding: '1.5rem' }}>
           <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Đã hoàn tất ca hôm nay</div>
-          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#10b981', margin: '0.25rem 0' }}>3</div>
+          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#10b981', margin: '0.25rem 0' }}>
+            {queueItems.filter((q) => q.status === 'COMPLETED').length}
+          </div>
           <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Đã lưu bệnh án & kê đơn</div>
         </div>
       </div>
@@ -56,55 +75,51 @@ export const DentistDashboard: React.FC = () => {
       <div className="grid grid-cols-2 gap-6">
         <div className="glass-panel" style={{ padding: '1.75rem' }}>
           <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginBottom: '1.25rem' }}>
-            Hàng Chờ Vào Khám (Phòng 201)
+            Hàng Chờ Vào Khám
           </h2>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {[
-              { num: 1, name: 'Hoàng Minh Tuấn', code: 'BN-2026-0042', status: 'SERVING', action: 'Đang trên ghế' },
-              { num: 2, name: 'Đỗ Thùy Trang', code: 'BN-2026-0089', status: 'WAITING', action: 'Đang đợi gọi' },
-              { num: 5, name: 'Trần Gia Hân', code: 'BN-2026-0104', status: 'WAITING', action: 'Đang đợi gọi' },
-            ].map((p, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '1rem',
-                  background: p.status === 'SERVING' ? '#f0fdfa' : '#f8fafc',
-                  border: p.status === 'SERVING' ? '1.5px solid #0d9488' : '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0d9488' }}>#{p.num}</span>
-                  <div>
-                    <strong style={{ color: '#0f172a' }}>{p.name}</strong>
-                    <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{p.code}</div>
+            {queueItems.length === 0 ? (
+              <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                <Clock size={28} style={{ margin: '0 auto 0.5rem auto', color: '#94a3b8' }} />
+                Chưa có bệnh nhân nào trong hàng chờ
+              </div>
+            ) : (
+              queueItems.map((p) => (
+                <div
+                  key={p.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '1rem',
+                    background: p.status === 'SERVING' ? '#f0fdfa' : '#f8fafc',
+                    border: p.status === 'SERVING' ? '1.5px solid #0d9488' : '1px solid #e2e8f0',
+                    borderRadius: '8px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0d9488' }}>#{p.queue_number}</span>
+                    <div>
+                      <strong style={{ color: '#0f172a' }}>{p.patient_name}</strong>
+                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{p.patient_code}</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <Link to="/dentist/odontogram" className="btn btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
+                      Sơ Đồ Răng
+                    </Link>
                   </div>
                 </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  {p.status === 'SERVING' ? (
-                    <Link to="/dentist/odontogram" className="btn btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
-                      Xem Sơ Đồ Răng
-                    </Link>
-                  ) : (
-                    <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
-                      Gọi Vào Khám
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
-        {/* Clinical Shortcuts */}
         <div className="glass-panel" style={{ padding: '1.75rem' }}>
           <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginBottom: '1.25rem' }}>
-            Nghiệp Vụ Lâm Sàng Nhanh
+            Lối Tắt Thao Tác Chuyên Môn
           </h2>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -121,30 +136,9 @@ export const DentistDashboard: React.FC = () => {
               }}
             >
               <div>
-                <strong style={{ color: '#0f172a' }}>Sơ Đồ Răng Tương Tác FDI 32 Răng</strong>
+                <strong style={{ color: '#0f172a' }}>Sơ Đồ Răng Trực Quan (FDI Odontogram)</strong>
                 <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.2rem 0 0 0' }}>
-                  Đánh dấu sâu răng, viêm tủy, răng sứ, implant trên 4 cung hàm trực quan.
-                </p>
-              </div>
-              <ArrowRight size={18} color="#0d9488" />
-            </Link>
-
-            <Link
-              to="/dentist/treatment-plans"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '1rem',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                background: '#ffffff',
-              }}
-            >
-              <div>
-                <strong style={{ color: '#0f172a' }}>Lập Kế Hoạch Điều Trị Nhiều Buổi</strong>
-                <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.2rem 0 0 0' }}>
-                  Lập phác đồ niềng răng, phục hình implant, dự toán chi phí và hẹn lịch đợt sau.
+                  Ghi nhận tình trạng 32 răng người lớn: sâu răng, bọc sứ, trụ implant, mất răng.
                 </p>
               </div>
               <ArrowRight size={18} color="#0d9488" />
@@ -163,9 +157,30 @@ export const DentistDashboard: React.FC = () => {
               }}
             >
               <div>
-                <strong style={{ color: '#0f172a' }}>Ghi Nhận Chẩn Đoán & Kê Đơn Thuốc</strong>
+                <strong style={{ color: '#0f172a' }}>Ghi Nhận Bệnh Án & Kê Đơn Thuốc</strong>
                 <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.2rem 0 0 0' }}>
-                  Nhập triệu chứng, chẩn đoán ICD, kê đơn thuốc và hướng dẫn chăm sóc.
+                  Nhập chẩn đoán lâm sàng, thủ thuật đã thực hiện và kê đơn thuốc cho bệnh nhân.
+                </p>
+              </div>
+              <ArrowRight size={18} color="#0d9488" />
+            </Link>
+
+            <Link
+              to="/dentist/treatment-plans"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '1rem',
+                borderRadius: '8px',
+                border: '1px solid #e2e8f0',
+                background: '#ffffff',
+              }}
+            >
+              <div>
+                <strong style={{ color: '#0f172a' }}>Kế Hoạch Điều Trị Nhiều Buổi</strong>
+                <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.2rem 0 0 0' }}>
+                  Lập phác đồ niềng răng, cấy implant theo từng giai đoạn và lịch tái khám.
                 </p>
               </div>
               <ArrowRight size={18} color="#0d9488" />

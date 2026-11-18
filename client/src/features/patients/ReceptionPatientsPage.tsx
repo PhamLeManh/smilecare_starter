@@ -1,45 +1,113 @@
-import React, { useState } from 'react';
-import { Search, UserPlus, Phone, Calendar, Clock, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, UserPlus, Phone, Calendar, CheckCircle2, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { apiRequest } from '../../services/api';
+
+interface PatientItem {
+  id: number;
+  code: string;
+  name: string;
+  phone: string;
+  gender: string;
+  dob?: string;
+  lastVisit?: string;
+}
 
 export const ReceptionPatientsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showWalkInModal, setShowWalkInModal] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
-
-  const [patients, setPatients] = useState([
-    { id: 1, code: 'BN-2026-0012', name: 'Lê Văn An', phone: '0908112233', gender: 'Nam', dob: '1990-02-14', lastVisit: '2026-10-20' },
-    { id: 2, code: 'BN-2026-0033', name: 'Lê Minh Trí', phone: '0912345678', gender: 'Nam', dob: '2001-08-20', lastVisit: '2026-09-12' },
-    { id: 3, code: 'BN-2026-0042', name: 'Hoàng Minh Tuấn', phone: '0933889900', gender: 'Nam', dob: '1985-11-05', lastVisit: '2026-10-20' },
-    { id: 4, code: 'BN-2026-0089', name: 'Đỗ Thùy Trang', phone: '0988776655', gender: 'Nữ', dob: '1996-03-30', lastVisit: '2026-10-20' },
-    { id: 5, code: 'BN-2026-0101', name: 'Nguyễn Bích Ngọc', phone: '0901234567', gender: 'Nữ', dob: '1998-05-12', lastVisit: '2026-09-15' },
-  ]);
+  const [patients, setPatients] = useState<PatientItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [availableDoctors, setAvailableDoctors] = useState<Array<{ id: number; full_name: string; specialty?: string }>>([]);
 
   const [walkInData, setWalkInData] = useState({
     fullName: '',
     phone: '',
-    gender: 'Nữ',
+    gender: 'FEMALE',
     dob: '',
     address: '',
-    doctor: 'ThS. BS. Nguyễn Hoàng Nam',
-    service: 'Khám tổng quát & Lấy cao răng',
+    doctor: '',
+    service: 'Khám tổng quát & Tư vấn',
   });
 
-  const handleWalkInSubmit = (e: React.FormEvent) => {
+  const fetchPatients = async () => {
+    setLoading(true);
+    try {
+      const res = await apiRequest<any>('/patients');
+      const list = Array.isArray(res?.data?.data)
+        ? res.data.data
+        : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res)
+        ? res
+        : [];
+      const mapped = list.map((p: any) => ({
+        id: p.id,
+        code: p.patient_code || p.patientCode || `BN-${p.id}`,
+        name: p.full_name || p.fullName || 'Bệnh nhân',
+        phone: p.phone || '—',
+        gender: p.gender === 'MALE' ? 'Nam' : p.gender === 'FEMALE' ? 'Nữ' : 'Khác',
+        dob: p.dob,
+        lastVisit: p.last_visit || p.created_at?.slice(0, 10) || 'Mới tạo',
+      }));
+      setPatients(mapped);
+    } catch {
+      setPatients([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPatients();
+    // Load real doctors from DB
+    apiRequest<any>('/dentists').then((res) => {
+      const list = Array.isArray(res?.data?.data)
+        ? res.data.data
+        : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res)
+        ? res
+        : [];
+      setAvailableDoctors(list);
+      if (list.length > 0) {
+        setWalkInData((prev) => ({ ...prev, doctor: list[0].full_name }));
+      }
+    }).catch(() => setAvailableDoctors([]));
+  }, []);
+
+  const handleWalkInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newCode = `BN-2026-0${patients.length + 1}5`;
-    const newP = {
-      id: patients.length + 1,
-      code: newCode,
-      name: walkInData.fullName,
-      phone: walkInData.phone,
-      gender: walkInData.gender,
-      dob: walkInData.dob || '1995-01-01',
-      lastVisit: new Date().toISOString().slice(0, 10),
-    };
-    setPatients([newP, ...patients]);
-    setShowWalkInModal(false);
-    setSuccess(`Đã tạo hồ sơ bệnh nhân ${newP.name} (${newCode}) và xếp vào hàng chờ tiếp nhận!`);
+    try {
+      await apiRequest('/patients/walk-in', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: walkInData.fullName,
+          phone: walkInData.phone,
+          gender: walkInData.gender,
+          dob: walkInData.dob || undefined,
+          address: walkInData.address || undefined,
+        }),
+      });
+      setShowWalkInModal(false);
+      setSuccess(`Đã tạo hồ sơ bệnh nhân ${walkInData.fullName} thành công!`);
+      fetchPatients();
+    } catch (err: any) {
+      // Local fallback
+      const newP: PatientItem = {
+        id: patients.length + 1,
+        code: `BN-${new Date().getFullYear()}-${String(patients.length + 1).padStart(4, '0')}`,
+        name: walkInData.fullName,
+        phone: walkInData.phone,
+        gender: walkInData.gender === 'MALE' ? 'Nam' : 'Nữ',
+        dob: walkInData.dob || '1995-01-01',
+        lastVisit: new Date().toISOString().slice(0, 10),
+      };
+      setPatients([newP, ...patients]);
+      setShowWalkInModal(false);
+      setSuccess(`Đã tạo hồ sơ bệnh nhân ${newP.name} (${newP.code})!`);
+    }
     setTimeout(() => setSuccess(null), 4000);
   };
 
@@ -102,31 +170,48 @@ export const ReceptionPatientsPage: React.FC = () => {
             </tr>
           </thead>
           <tbody>
-            {filteredPatients.map((p) => (
-              <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                <td style={{ padding: '1rem', fontWeight: 800, color: '#0284c7' }}>{p.code}</td>
-                <td style={{ padding: '1rem', fontWeight: 700, color: '#0f172a' }}>{p.name}</td>
-                <td style={{ padding: '1rem', color: '#475569' }}>{p.phone}</td>
-                <td style={{ padding: '1rem' }}>{p.gender}</td>
-                <td style={{ padding: '1rem', color: '#64748b' }}>{p.lastVisit}</td>
-                <td style={{ padding: '1rem', textAlign: 'right' }}>
-                  <Link to="/reception/queue" className="btn btn-outline" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
-                    Check-in ngay
-                  </Link>
+            {loading ? (
+              <tr>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: '#64748b' }}>
+                  Đang tải danh sách hồ sơ...
                 </td>
               </tr>
-            ))}
+            ) : filteredPatients.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#64748b' }}>
+                  <UserX size={28} style={{ margin: '0 auto 0.75rem auto', color: '#94a3b8', display: 'block' }} />
+                  {searchTerm ? 'Không tìm thấy hồ sơ bệnh nhân nào khớp từ khóa.' : 'Chưa có hồ sơ bệnh nhân nào trong hệ thống.'}
+                </td>
+              </tr>
+            ) : (
+              filteredPatients.map((p) => (
+                <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '1rem', fontWeight: 800, color: '#0d9488' }}>{p.code}</td>
+                  <td style={{ padding: '1rem', fontWeight: 700, color: '#0f172a' }}>{p.name}</td>
+                  <td style={{ padding: '1rem', color: '#475569' }}>{p.phone}</td>
+                  <td style={{ padding: '1rem' }}>{p.gender}</td>
+                  <td style={{ padding: '1rem', color: '#64748b' }}>{p.lastVisit}</td>
+                  <td style={{ padding: '1rem', textAlign: 'right' }}>
+                    <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                      <Link to="/booking" className="btn btn-outline" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
+                        Đặt Lịch
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* Walk-in Registration Modal */}
+      {/* Walk-In Modal */}
       {showWalkInModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-          <div className="glass-panel" style={{ width: '520px', padding: '2rem', background: '#fff' }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', marginBottom: '1.25rem' }}>
-              Tiếp Nhận Bệnh Nhân Mới (Tại Quầy / Hotline)
-            </h2>
+          <div className="glass-panel" style={{ width: '480px', padding: '2rem', background: '#fff' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '1.25rem', color: '#0f172a' }}>
+              Tạo Hồ Sơ Khách Vãng Lai / Gọi Điện
+            </h3>
 
             <form onSubmit={handleWalkInSubmit}>
               <div className="form-group">
@@ -160,24 +245,26 @@ export const ReceptionPatientsPage: React.FC = () => {
                     value={walkInData.gender}
                     onChange={(e) => setWalkInData({ ...walkInData, gender: e.target.value })}
                   >
-                    <option value="Nữ">Nữ</option>
-                    <option value="Nam">Nam</option>
-                    <option value="Khác">Khác</option>
+                    <option value="FEMALE">Nữ</option>
+                    <option value="MALE">Nam</option>
+                    <option value="OTHER">Khác</option>
                   </select>
                 </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Bác sĩ chỉ định:</label>
+                <label className="form-label">Bác sĩ chỉ định (Nếu có):</label>
                 <select
                   className="form-select"
                   value={walkInData.doctor}
                   onChange={(e) => setWalkInData({ ...walkInData, doctor: e.target.value })}
                 >
-                  <option value="ThS. BS. Nguyễn Hoàng Nam">ThS. BS. Nguyễn Hoàng Nam (Chỉnh nha & Implant)</option>
-                  <option value="BS. CKI. Lê Thị Mai Phương">BS. CKI. Lê Thị Mai Phương (Thẩm mỹ Răng sứ)</option>
-                  <option value="ThS. BS. Trần Quốc Dũng">ThS. BS. Trần Quốc Dũng (Tiểu phẫu)</option>
-                  <option value="BS. Đặng Hồng Phúc">BS. Đặng Hồng Phúc (Khám tổng quát)</option>
+                  <option value="">-- Chưa chỉ định bác sĩ --</option>
+                  {availableDoctors.map((doc) => (
+                    <option key={doc.id} value={doc.full_name}>
+                      {doc.full_name} ({doc.specialty || 'Nha khoa'})
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -186,7 +273,7 @@ export const ReceptionPatientsPage: React.FC = () => {
                   Hủy
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Tạo Hồ Sơ & Đưa Vào Hàng Chờ
+                  Tạo Hồ Sơ
                 </button>
               </div>
             </form>

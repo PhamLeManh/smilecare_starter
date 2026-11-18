@@ -98,58 +98,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('smilecare_user');
   };
 
-  // Tiện ích chuyển nhanh vai trò dành cho kiểm thử và duyệt giao diện (Development Role Switcher)
+  // Tiện ích chuyển nhanh vai trò (chỉ giữ tài khoản Admin thật trong hệ thống)
   const switchRoleDev = (role: UserRole) => {
-    let mockUser: AuthUser;
-    if (role === 'PATIENT') {
-      mockUser = {
-        id: 1,
-        role: 'PATIENT',
-        roleName: 'Bệnh nhân',
-        fullName: 'Phạm Lê Mạnh',
-        phone: '0799079636',
-        email: 'phamlemanh07022005@gmail.com',
-        patient: {
-          id: 1,
-          patient_code: 'BN-2026-0001',
-          full_name: 'Phạm Lê Mạnh',
-          gender: 'MALE',
-          dob: '2005-07-02',
-          phone: '0799079636',
-        },
-      };
-    } else if (role === 'RECEPTIONIST') {
-      mockUser = {
-        id: 2,
-        role: 'RECEPTIONIST',
-        roleName: 'Lễ tân phòng khám',
-        fullName: 'Trần Thị Thu Thảo',
-        email: 'thao.reception@smilecare.vn',
-        phone: '0902222222',
-        staff: {
-          id: 1,
-          employee_code: 'LT-01',
-          department: 'RECEPTION',
-        },
-      };
-    } else if (role === 'DENTIST') {
-      mockUser = {
-        id: 3,
-        role: 'DENTIST',
-        roleName: 'Bác sĩ Nha khoa',
-        fullName: 'ThS. BS. Nguyễn Hoàng Nam',
-        email: 'nam.dentist@smilecare.vn',
-        phone: '0903333333',
-        dentist: {
-          id: 1,
-          employee_code: 'BS-01',
-          specialty: 'Chuyên gia Chỉnh nha & Implant',
-          license_number: 'CCHN-019283-HCM',
-          room_number: 'Phòng 201',
-        },
-      };
-    } else {
-      mockUser = {
+    if (role === 'ADMIN') {
+      const adminUser: AuthUser = {
         id: 4,
         role: 'ADMIN',
         roleName: 'Quản trị viên phòng khám',
@@ -157,13 +109,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: 'admin@smilecare.vn',
         phone: '0904444444',
       };
+      const mockToken = 'mock_token_for_admin';
+      setUser(adminUser);
+      setToken(mockToken);
+      localStorage.setItem('smilecare_token', mockToken);
+      localStorage.setItem('smilecare_user', JSON.stringify(adminUser));
+    } else {
+      console.warn(`[Auth] Hệ thống đã xóa dữ liệu mẫu. Vui lòng đăng nhập bằng tài khoản ${role} đã được tạo.`);
     }
-
-    const mockToken = `mock_token_for_${role.toLowerCase()}`;
-    setUser(mockUser);
-    setToken(mockToken);
-    localStorage.setItem('smilecare_token', mockToken);
-    localStorage.setItem('smilecare_user', JSON.stringify(mockUser));
   };
 
   const hasRole = (roles: UserRole | UserRole[]): boolean => {

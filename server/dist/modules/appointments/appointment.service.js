@@ -24,12 +24,21 @@ class AppointmentService {
         if (isNaN(targetDate.getTime())) {
             throw new Error('Định dạng ngày không hợp lệ');
         }
+        let effectiveDentistId = dentistId;
+        const [dentistCheck] = await db_1.pool.execute('SELECT id FROM dentists WHERE id = ? LIMIT 1', [dentistId]);
+        if (dentistCheck.length === 0) {
+            const paddedCode = `BS-${String(dentistId).padStart(2, '0')}`;
+            const [byCode] = await db_1.pool.execute('SELECT id FROM dentists WHERE employee_code = ? LIMIT 1', [paddedCode]);
+            if (byCode.length > 0) {
+                effectiveDentistId = byCode[0].id;
+            }
+        }
         const dayOfWeek = targetDate.getDay(); // 0 = Chủ nhật, 1 = Thứ 2, ..., 6 = Thứ 7
         // a. Kiểm tra bác sĩ có đang trong kỳ nghỉ phép đã được duyệt hay không
         const [timeOffs] = await db_1.pool.execute(`SELECT id, reason FROM dentist_time_offs
        WHERE dentist_id = ? AND status = 'APPROVED'
        AND ? BETWEEN start_date AND end_date
-       LIMIT 1`, [dentistId, dateStr]);
+       LIMIT 1`, [effectiveDentistId, dateStr]);
         if (timeOffs.length > 0) {
             return []; // Bác sĩ nghỉ phép nguyên ngày hoặc trong khoảng thời gian này
         }
@@ -37,7 +46,7 @@ class AppointmentService {
         const [schedules] = await db_1.pool.execute(`SELECT start_time, end_time, slot_duration_minutes
        FROM dentist_schedules
        WHERE dentist_id = ? AND day_of_week = ? AND is_active = 1
-       ORDER BY start_time ASC`, [dentistId, dayOfWeek]);
+       ORDER BY start_time ASC`, [effectiveDentistId, dayOfWeek]);
         if (schedules.length === 0) {
             return []; // Bác sĩ không có ca làm việc vào thứ này
         }
@@ -53,7 +62,7 @@ class AppointmentService {
         const [existingAppointments] = await db_1.pool.execute(`SELECT start_time, end_time, status
        FROM appointments
        WHERE dentist_id = ? AND appointment_date = ? AND status NOT IN ('CANCELLED')
-       ORDER BY start_time ASC`, [dentistId, dateStr]);
+       ORDER BY start_time ASC`, [effectiveDentistId, dateStr]);
         const now = new Date();
         const isToday = targetDate.toISOString().slice(0, 10) === now.toISOString().slice(0, 10);
         const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -130,6 +139,23 @@ class AppointmentService {
                     throw new Error('Vui lòng cung cấp mã bệnh nhân hoặc thông tin bệnh nhân mới');
                 }
             }
+            // a2. Kiểm tra bác sĩ nha khoa
+            let effectiveDentistId = data.dentistId;
+            let [dentistRows] = await connection.execute('SELECT id, is_active FROM dentists WHERE id = ? LIMIT 1', [effectiveDentistId]);
+            if (dentistRows.length === 0) {
+                const paddedCode = `BS-${String(data.dentistId).padStart(2, '0')}`;
+                const [byCode] = await connection.execute('SELECT id, is_active FROM dentists WHERE employee_code = ? LIMIT 1', [paddedCode]);
+                if (byCode.length > 0) {
+                    effectiveDentistId = byCode[0].id;
+                    dentistRows = byCode;
+                }
+            }
+            if (dentistRows.length === 0) {
+                throw new Error('Bác sĩ nha khoa được chọn không tồn tại trong hệ thống');
+            }
+            if (!dentistRows[0].is_active) {
+                throw new Error('Bác sĩ nha khoa hiện không nhận lịch khám');
+            }
             // b. Lấy thông tin dịch vụ & tính thời lượng
             const [serviceRows] = await connection.execute('SELECT duration_minutes, name, price FROM services WHERE id = ? AND is_active = 1 LIMIT 1', [data.serviceId]);
             if (serviceRows.length === 0) {
@@ -148,7 +174,7 @@ class AppointmentService {
            AND appointment_date = ?
            AND status NOT IN ('CANCELLED')
            AND (start_time < ? AND end_time > ?)
-         FOR UPDATE`, [data.dentistId, data.appointmentDate, endTimeSql, startTimeSql]);
+         FOR UPDATE`, [effectiveDentistId, data.appointmentDate, endTimeSql, startTimeSql]);
             if (conflicts.length > 0) {
                 throw new Error(`Khung giờ từ ${data.startTime.slice(0, 5)} đến ${this.formatShortTime(endTimeSql)} đã có bệnh nhân khác đặt hoặc trùng lịch khám của bác sĩ. Vui lòng chọn khung giờ khác.`);
             }
@@ -177,7 +203,7 @@ class AppointmentService {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
                 appointmentCode,
                 patientId,
-                data.dentistId,
+                effectiveDentistId,
                 data.serviceId,
                 data.appointmentDate,
                 startTimeSql,
@@ -195,7 +221,7 @@ class AppointmentService {
                 id: appointmentId,
                 appointmentCode,
                 patientId,
-                dentistId: data.dentistId,
+                dentistId: effectiveDentistId,
                 serviceName: serviceRows[0].name,
                 appointmentDate: data.appointmentDate,
                 startTime: this.formatShortTime(startTimeSql),
@@ -206,6 +232,17 @@ class AppointmentService {
         }
         catch (error) {
             await connection.rollback();
+            if (error.code === 'ER_NO_REFERENCED_ROW_2' || error.errno === 1452 || error.message?.includes('foreign key constraint')) {
+                if (error.message?.includes('fk_apt_dentist')) {
+                    throw new Error('Bác sĩ nha khoa được chọn không tồn tại trong hệ thống');
+                }
+                if (error.message?.includes('fk_apt_service')) {
+                    throw new Error('Dịch vụ nha khoa được chọn không tồn tại trong hệ thống');
+                }
+                if (error.message?.includes('fk_apt_patient')) {
+                    throw new Error('Hồ sơ bệnh nhân không tồn tại trong hệ thống');
+                }
+            }
             throw error;
         }
         finally {

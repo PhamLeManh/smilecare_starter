@@ -35,6 +35,22 @@ export class AppointmentService {
       throw new Error('Định dạng ngày không hợp lệ');
     }
 
+    let effectiveDentistId = dentistId;
+    const [dentistCheck] = await pool.execute<RowDataPacket[]>(
+      'SELECT id FROM dentists WHERE id = ? LIMIT 1',
+      [dentistId]
+    );
+    if (dentistCheck.length === 0) {
+      const paddedCode = `BS-${String(dentistId).padStart(2, '0')}`;
+      const [byCode] = await pool.execute<RowDataPacket[]>(
+        'SELECT id FROM dentists WHERE employee_code = ? LIMIT 1',
+        [paddedCode]
+      );
+      if (byCode.length > 0) {
+        effectiveDentistId = byCode[0].id;
+      }
+    }
+
     const dayOfWeek = targetDate.getDay(); // 0 = Chủ nhật, 1 = Thứ 2, ..., 6 = Thứ 7
 
     // a. Kiểm tra bác sĩ có đang trong kỳ nghỉ phép đã được duyệt hay không
@@ -43,7 +59,7 @@ export class AppointmentService {
        WHERE dentist_id = ? AND status = 'APPROVED'
        AND ? BETWEEN start_date AND end_date
        LIMIT 1`,
-      [dentistId, dateStr]
+      [effectiveDentistId, dateStr]
     );
 
     if (timeOffs.length > 0) {
@@ -56,7 +72,7 @@ export class AppointmentService {
        FROM dentist_schedules
        WHERE dentist_id = ? AND day_of_week = ? AND is_active = 1
        ORDER BY start_time ASC`,
-      [dentistId, dayOfWeek]
+      [effectiveDentistId, dayOfWeek]
     );
 
     if (schedules.length === 0) {
@@ -81,7 +97,7 @@ export class AppointmentService {
        FROM appointments
        WHERE dentist_id = ? AND appointment_date = ? AND status NOT IN ('CANCELLED')
        ORDER BY start_time ASC`,
-      [dentistId, dateStr]
+      [effectiveDentistId, dateStr]
     );
 
     const now = new Date();
@@ -195,6 +211,32 @@ export class AppointmentService {
         }
       }
 
+      // a2. Kiểm tra bác sĩ nha khoa
+      let effectiveDentistId = data.dentistId;
+      let [dentistRows] = await connection.execute<RowDataPacket[]>(
+        'SELECT id, is_active FROM dentists WHERE id = ? LIMIT 1',
+        [effectiveDentistId]
+      );
+
+      if (dentistRows.length === 0) {
+        const paddedCode = `BS-${String(data.dentistId).padStart(2, '0')}`;
+        const [byCode] = await connection.execute<RowDataPacket[]>(
+          'SELECT id, is_active FROM dentists WHERE employee_code = ? LIMIT 1',
+          [paddedCode]
+        );
+        if (byCode.length > 0) {
+          effectiveDentistId = byCode[0].id;
+          dentistRows = byCode;
+        }
+      }
+
+      if (dentistRows.length === 0) {
+        throw new Error('Bác sĩ nha khoa được chọn không tồn tại trong hệ thống');
+      }
+      if (!dentistRows[0].is_active) {
+        throw new Error('Bác sĩ nha khoa hiện không nhận lịch khám');
+      }
+
       // b. Lấy thông tin dịch vụ & tính thời lượng
       const [serviceRows] = await connection.execute<RowDataPacket[]>(
         'SELECT duration_minutes, name, price FROM services WHERE id = ? AND is_active = 1 LIMIT 1',
@@ -221,7 +263,7 @@ export class AppointmentService {
            AND status NOT IN ('CANCELLED')
            AND (start_time < ? AND end_time > ?)
          FOR UPDATE`,
-        [data.dentistId, data.appointmentDate, endTimeSql, startTimeSql]
+        [effectiveDentistId, data.appointmentDate, endTimeSql, startTimeSql]
       );
 
       if (conflicts.length > 0) {
@@ -267,7 +309,7 @@ export class AppointmentService {
         [
           appointmentCode,
           patientId,
-          data.dentistId,
+          effectiveDentistId,
           data.serviceId,
           data.appointmentDate,
           startTimeSql,
@@ -293,7 +335,7 @@ export class AppointmentService {
         id: appointmentId,
         appointmentCode,
         patientId,
-        dentistId: data.dentistId,
+        dentistId: effectiveDentistId,
         serviceName: serviceRows[0].name,
         appointmentDate: data.appointmentDate,
         startTime: this.formatShortTime(startTimeSql),
@@ -301,8 +343,19 @@ export class AppointmentService {
         status: initialStatus,
         message: 'Đặt lịch khám thành công!',
       };
-    } catch (error) {
+    } catch (error: any) {
       await connection.rollback();
+      if (error.code === 'ER_NO_REFERENCED_ROW_2' || error.errno === 1452 || error.message?.includes('foreign key constraint')) {
+        if (error.message?.includes('fk_apt_dentist')) {
+          throw new Error('Bác sĩ nha khoa được chọn không tồn tại trong hệ thống');
+        }
+        if (error.message?.includes('fk_apt_service')) {
+          throw new Error('Dịch vụ nha khoa được chọn không tồn tại trong hệ thống');
+        }
+        if (error.message?.includes('fk_apt_patient')) {
+          throw new Error('Hồ sơ bệnh nhân không tồn tại trong hệ thống');
+        }
+      }
       throw error;
     } finally {
       connection.release();

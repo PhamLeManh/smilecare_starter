@@ -14,35 +14,9 @@ export const MyAppointmentsPage: React.FC = () => {
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Fallback demo appointments for initial view or when db is not running
-  const mockAppointments = [
-    {
-      id: 1,
-      appointment_code: 'LH-20261025-001',
-      appointment_date: '2026-10-25',
-      start_time: '09:00:00',
-      end_time: '09:30:00',
-      status: 'CONFIRMED',
-      dentist_name: 'ThS. BS. Nguyễn Hoàng Nam',
-      service_name: 'Khám Tổng Quát & Chụp X-Quang Panorex',
-      booking_notes: 'Răng hàm dưới bên trái hơi nhức nhẹ khi uống nước lạnh',
-    },
-    {
-      id: 2,
-      appointment_code: 'LH-20261102-004',
-      appointment_date: '2026-11-02',
-      start_time: '14:30:00',
-      end_time: '15:15:00',
-      status: 'PENDING',
-      dentist_name: 'BS. CKI. Lê Thị Mai Phương',
-      service_name: 'Tẩy Trắng Răng Laser Whitening',
-      booking_notes: '',
-    },
-  ];
-
   const fetchAppointments = async () => {
     if (!isAuthenticated) {
-      setAppointments(mockAppointments);
+      setAppointments([]);
       return;
     }
     setLoading(true);

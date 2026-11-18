@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.activateAccountSchema = exports.inviteStaffSchema = exports.loginSchema = exports.registerPatientSchema = void 0;
+exports.updateUserSchema = exports.activateAccountSchema = exports.inviteStaffSchema = exports.loginSchema = exports.registerPatientSchema = void 0;
 const zod_1 = require("zod");
 exports.registerPatientSchema = zod_1.z.object({
     fullName: zod_1.z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150),
@@ -28,4 +28,10 @@ exports.inviteStaffSchema = zod_1.z.object({
 exports.activateAccountSchema = zod_1.z.object({
     token: zod_1.z.string().min(10, 'Mã kích hoạt không hợp lệ'),
     password: zod_1.z.string().min(6, 'Mật khẩu mới phải từ 6 ký tự trở lên'),
+});
+exports.updateUserSchema = zod_1.z.object({
+    fullName: zod_1.z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150).optional(),
+    phone: zod_1.z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng').optional().or(zod_1.z.literal('')),
+    specialty: zod_1.z.string().max(255).optional(), // Dành cho bác sĩ
+    department: zod_1.z.string().max(255).optional(), // Dành cho lễ tân / admin
 });

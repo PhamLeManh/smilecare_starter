@@ -7,6 +7,7 @@ import {
   loginSchema,
   inviteStaffSchema,
   activateAccountSchema,
+  updateUserSchema,
 } from './auth.validation';
 
 const router = Router();
@@ -46,6 +47,39 @@ router.get(
   '/me',
   authenticateJWT,
   authController.getMe
+);
+
+// 6. Lấy danh sách tất cả nhân sự (Chỉ ADMIN)
+router.get(
+  '/users',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  authController.listUsers
+);
+
+// 7. Cập nhật thông tin nhân sự (Chỉ ADMIN)
+router.put(
+  '/users/:id',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  validateRequest(updateUserSchema),
+  authController.updateUser
+);
+
+// 8. Khóa / Mở khóa tài khoản nhân sự (Chỉ ADMIN)
+router.patch(
+  '/users/:id/status',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  authController.updateUserStatus
+);
+
+// 9. Xóa tài khoản nhân sự (Chỉ ADMIN)
+router.delete(
+  '/users/:id',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  authController.deleteUser
 );
 
 export default router;

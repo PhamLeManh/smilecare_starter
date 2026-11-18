@@ -25,62 +25,13 @@ interface QueueItem {
 }
 
 export const ReceptionQueuePage: React.FC = () => {
-  const [queueList, setQueueList] = useState<QueueItem[]>([
-    {
-      id: 1,
-      queue_number: 1,
-      status: 'SERVING',
-      room_number: 'Phòng 201',
-      patient_name: 'Hoàng Minh Tuấn',
-      patient_code: 'BN-2026-0042',
-      dentist_name: 'ThS. BS. Nguyễn Hoàng Nam',
-      service_name: 'Cấy ghép Implant',
-      waiting_minutes: 25,
-      check_in_time: '09:00',
-    },
-    {
-      id: 2,
-      queue_number: 2,
-      status: 'CALLED',
-      room_number: 'Phòng 202',
-      patient_name: 'Đỗ Thùy Trang',
-      patient_code: 'BN-2026-0089',
-      dentist_name: 'BS. CKI. Lê Thị Mai Phương',
-      service_name: 'Lấy dấu răng sứ Emax',
-      waiting_minutes: 18,
-      check_in_time: '09:15',
-    },
-    {
-      id: 3,
-      queue_number: 3,
-      status: 'WAITING',
-      room_number: 'Phòng 103',
-      patient_name: 'Phạm Thành Long',
-      patient_code: 'BN-2026-0112',
-      dentist_name: 'ThS. BS. Trần Quốc Dũng',
-      service_name: 'Khám răng khôn đau nhức',
-      waiting_minutes: 8,
-      check_in_time: '09:30',
-    },
-    {
-      id: 4,
-      queue_number: 4,
-      status: 'WAITING',
-      room_number: 'Chưa chỉ định',
-      patient_name: 'Vũ Ngọc Hân',
-      patient_code: 'BN-2026-0115',
-      dentist_name: 'BS. Đặng Hồng Phúc',
-      service_name: 'Cạo vôi răng & Đánh bóng',
-      waiting_minutes: 4,
-      check_in_time: '09:35',
-    },
-  ]);
-
+  const [queueList, setQueueList] = useState<QueueItem[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [showCheckInModal, setShowCheckInModal] = useState(false);
   const [newPatientName, setNewPatientName] = useState('');
   const [newPatientPhone, setNewPatientPhone] = useState('');
-  const [selectedDoctor, setSelectedDoctor] = useState('ThS. BS. Nguyễn Hoàng Nam');
+  const [availableDoctors, setAvailableDoctors] = useState<Array<{ id: number; full_name: string; specialty?: string }>>([]);
+  const [selectedDoctor, setSelectedDoctor] = useState('');
   const [selectedRoom, setSelectedRoom] = useState('Phòng 201');
   const [message, setMessage] = useState<string | null>(null);
 
@@ -89,14 +40,30 @@ export const ReceptionQueuePage: React.FC = () => {
       const res = await apiRequest<any>('/queue/today');
       if (res && Array.isArray(res.queue)) {
         setQueueList(res.queue);
+      } else {
+        setQueueList([]);
       }
     } catch {
-      // Giữ mock list nếu backend chưa sẵn sàng
+      setQueueList([]);
     }
   };
 
   useEffect(() => {
     fetchQueue();
+    // Load real doctors from DB
+    apiRequest<any>('/dentists').then((res) => {
+      const list = Array.isArray(res?.data?.data)
+        ? res.data.data
+        : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res)
+        ? res
+        : [];
+      setAvailableDoctors(list);
+      if (list.length > 0) {
+        setSelectedDoctor(list[0].full_name);
+      }
+    }).catch(() => setAvailableDoctors([]));
   }, []);
 
   const handleCall = async (id: number, room: string) => {
@@ -237,8 +204,16 @@ export const ReceptionQueuePage: React.FC = () => {
             </tr>
           </thead>
           <tbody>
-            {filteredQueue.map((item) => (
-              <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+            {filteredQueue.length === 0 ? (
+              <tr>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#64748b' }}>
+                  <Clock size={28} style={{ margin: '0 auto 0.75rem auto', color: '#94a3b8', display: 'block' }} />
+                  Hiện tại hàng chờ trống. Bệnh nhân check-in hoặc đặt lịch sẽ xuất hiện tại đây.
+                </td>
+              </tr>
+            ) : (
+              filteredQueue.map((item) => (
+                <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                 <td style={{ padding: '1rem', fontWeight: 800, fontSize: '1.25rem', color: '#0284c7' }}>
                   #{item.queue_number}
                 </td>
@@ -306,7 +281,7 @@ export const ReceptionQueuePage: React.FC = () => {
                   </div>
                 </td>
               </tr>
-            ))}
+            )))}
           </tbody>
         </table>
       </div>
@@ -351,10 +326,15 @@ export const ReceptionQueuePage: React.FC = () => {
                   value={selectedDoctor}
                   onChange={(e) => setSelectedDoctor(e.target.value)}
                 >
-                  <option value="ThS. BS. Nguyễn Hoàng Nam">ThS. BS. Nguyễn Hoàng Nam (Chỉnh nha & Implant)</option>
-                  <option value="BS. CKI. Lê Thị Mai Phương">BS. CKI. Lê Thị Mai Phương (Thẩm mỹ Răng sứ)</option>
-                  <option value="ThS. BS. Trần Quốc Dũng">ThS. BS. Trần Quốc Dũng (Tiểu phẫu Răng khôn)</option>
-                  <option value="BS. Đặng Hồng Phúc">BS. Đặng Hồng Phúc (Khám tổng quát)</option>
+                  {availableDoctors.length === 0 ? (
+                    <option value="">Chưa có bác sĩ nào (Vui lòng tạo ở Admin)</option>
+                  ) : (
+                    availableDoctors.map((doc) => (
+                      <option key={doc.id} value={doc.full_name}>
+                        {doc.full_name} ({doc.specialty || 'Nha khoa tổng quát'})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 

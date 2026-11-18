@@ -30,3 +30,10 @@ export const activateAccountSchema = z.object({
   token: z.string().min(10, 'Mã kích hoạt không hợp lệ'),
   password: z.string().min(6, 'Mật khẩu mới phải từ 6 ký tự trở lên'),
 });
+
+export const updateUserSchema = z.object({
+  fullName: z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150).optional(),
+  phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng').optional().or(z.literal('')),
+  specialty: z.string().max(255).optional(), // Dành cho bác sĩ
+  department: z.string().max(255).optional(), // Dành cho lễ tân / admin
+});

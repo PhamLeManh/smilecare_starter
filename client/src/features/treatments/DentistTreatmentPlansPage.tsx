@@ -2,44 +2,7 @@ import React, { useState } from 'react';
 import { HeartHandshake, CheckCircle2, Clock, Calendar, Plus, ChevronRight } from 'lucide-react';
 
 export const DentistTreatmentPlansPage: React.FC = () => {
-  const [plans, setPlans] = useState([
-    {
-      id: 1,
-      code: 'KD-20261020-001',
-      patientName: 'Lê Minh Trí',
-      patientCode: 'BN-2026-0033',
-      title: 'Phác Đồ Chỉnh Nha Mắc Cài Kim Loại Tự Buộc',
-      totalSessions: 18,
-      completedSessions: 4,
-      estimatedCost: '32.000.000 đ',
-      status: 'IN_PROGRESS',
-      sessions: [
-        { session: 1, title: 'Lấy dấu, chụp phim sọ nghiêng Ceph & X-Quang 3D', status: 'COMPLETED', date: '2026-07-10' },
-        { session: 2, title: 'Gắn mắc cài hàm trên & đặt thun tách kẽ', status: 'COMPLETED', date: '2026-07-24' },
-        { session: 3, title: 'Gắn mắc cài hàm dưới & đi dây cung 0.014 NiTi', status: 'COMPLETED', date: '2026-08-15' },
-        { session: 4, title: 'Tái khám định kỳ, thay chun chuỗi & tăng lực kéo', status: 'COMPLETED', date: '2026-09-12' },
-        { session: 5, title: 'Kiểm tra độ di chuyển răng, đi dây cung 0.016 SS', status: 'SCHEDULED', date: '2026-10-28' },
-        { session: 6, title: 'Đặt minivis hàm trên hỗ trợ kéo lùi cung răng', status: 'SCHEDULED', date: '2026-11-25' },
-      ],
-    },
-    {
-      id: 2,
-      code: 'KD-20261020-002',
-      patientName: 'Hoàng Minh Tuấn',
-      patientCode: 'BN-2026-0042',
-      title: 'Phục Hình Cấy Ghép Implant Vùng Răng 26',
-      totalSessions: 4,
-      completedSessions: 1,
-      estimatedCost: '28.000.000 đ',
-      status: 'IN_PROGRESS',
-      sessions: [
-        { session: 1, title: 'Khám, chụp CT Cone Beam & phẫu thuật đặt trụ Straumann', status: 'COMPLETED', date: '2026-09-20' },
-        { session: 2, title: 'Tái khám, cắt chỉ & kiểm tra độ lành thương niêm mạc', status: 'SCHEDULED', date: '2026-10-04' },
-        { session: 3, title: 'Đặt trụ lành thương (Healing abutment) & scan kỹ thuật số', status: 'SCHEDULED', date: '2026-12-20' },
-        { session: 4, title: 'Gắn mão toàn sứ Cercon trên trụ Implant & hoàn tất', status: 'SCHEDULED', date: '2027-01-10' },
-      ],
-    },
-  ]);
+  const [plans, setPlans] = useState<any[]>([]);
 
   return (
     <div>
@@ -59,7 +22,18 @@ export const DentistTreatmentPlansPage: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-        {plans.map((plan) => (
+        {plans.length === 0 ? (
+          <div className="glass-panel" style={{ padding: '3.5rem 2rem', textAlign: 'center', color: '#64748b' }}>
+            <HeartHandshake size={36} style={{ margin: '0 auto 1rem auto', color: '#94a3b8' }} />
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.5rem' }}>
+              Chưa có phác đồ điều trị nào
+            </h3>
+            <p style={{ fontSize: '0.9rem' }}>
+              Bác sĩ có thể bấm &quot;Lập Phác Đồ Mới Cho Bệnh Nhân&quot; để thiết lập kế hoạch nhiều giai đoạn.
+            </p>
+          </div>
+        ) : (
+          plans.map((plan) => (
           <div key={plan.id} className="glass-panel" style={{ padding: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
               <div>
@@ -85,7 +59,7 @@ export const DentistTreatmentPlansPage: React.FC = () => {
               </h3>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                {plan.sessions.map((sess) => (
+                {plan.sessions?.map((sess: any) => (
                   <div
                     key={sess.session}
                     style={{
@@ -133,7 +107,7 @@ export const DentistTreatmentPlansPage: React.FC = () => {
               </div>
             </div>
           </div>
-        ))}
+        )))}
       </div>
     </div>
   );
