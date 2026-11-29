@@ -25,4 +25,13 @@ exports.env = {
     },
     ACTIVATION_EXPIRES_HOURS: parseInt(process.env.ACTIVATION_EXPIRES_HOURS || '48', 10),
     FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
+    SMTP: {
+        SERVICE: process.env.SMTP_SERVICE || 'gmail',
+        HOST: process.env.SMTP_HOST || 'smtp.gmail.com',
+        PORT: parseInt(process.env.SMTP_PORT || '587', 10),
+        USER: process.env.SMTP_USER || process.env.EMAIL_USER || '',
+        PASS: process.env.SMTP_PASS || process.env.EMAIL_PASS || '',
+        FROM: process.env.SMTP_FROM || 'SmileCare Dental Clinic <no-reply@smilecare.vn>',
+    },
+    OTP_EXPIRES_MINUTES: parseInt(process.env.OTP_EXPIRES_MINUTES || '10', 10),
 };

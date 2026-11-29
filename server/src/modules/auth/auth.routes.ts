@@ -4,6 +4,8 @@ import { validateRequest } from '../../middlewares/validate.middleware';
 import { authenticateJWT, authorizeRoles } from '../../middlewares/auth.middleware';
 import {
   registerPatientSchema,
+  verifyOtpSchema,
+  resendOtpSchema,
   loginSchema,
   inviteStaffSchema,
   activateAccountSchema,
@@ -12,11 +14,25 @@ import {
 
 const router = Router();
 
-// 1. Đăng ký tài khoản bệnh nhân (Public)
+// 1. Đăng ký tài khoản bệnh nhân (Public - Gửi OTP về Gmail)
 router.post(
   '/register-patient',
   validateRequest(registerPatientSchema),
   authController.registerPatient
+);
+
+// 1.1 Xác thực mã OTP gửi về Gmail (Public)
+router.post(
+  '/verify-otp',
+  validateRequest(verifyOtpSchema),
+  authController.verifyOtp
+);
+
+// 1.2 Gửi lại mã OTP về Gmail (Public)
+router.post(
+  '/resend-otp',
+  validateRequest(resendOtpSchema),
+  authController.resendOtp
 );
 
 // 2. Đăng nhập chung cho cả 4 phân hệ (Public)

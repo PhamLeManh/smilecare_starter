@@ -6,8 +6,12 @@ const validate_middleware_1 = require("../../middlewares/validate.middleware");
 const auth_middleware_1 = require("../../middlewares/auth.middleware");
 const auth_validation_1 = require("./auth.validation");
 const router = (0, express_1.Router)();
-// 1. Đăng ký tài khoản bệnh nhân (Public)
+// 1. Đăng ký tài khoản bệnh nhân (Public - Gửi OTP về Gmail)
 router.post('/register-patient', (0, validate_middleware_1.validateRequest)(auth_validation_1.registerPatientSchema), auth_controller_1.authController.registerPatient);
+// 1.1 Xác thực mã OTP gửi về Gmail (Public)
+router.post('/verify-otp', (0, validate_middleware_1.validateRequest)(auth_validation_1.verifyOtpSchema), auth_controller_1.authController.verifyOtp);
+// 1.2 Gửi lại mã OTP về Gmail (Public)
+router.post('/resend-otp', (0, validate_middleware_1.validateRequest)(auth_validation_1.resendOtpSchema), auth_controller_1.authController.resendOtp);
 // 2. Đăng nhập chung cho cả 4 phân hệ (Public)
 router.post('/login', (0, validate_middleware_1.validateRequest)(auth_validation_1.loginSchema), auth_controller_1.authController.login);
 // 3. Kích hoạt tài khoản dành cho Bác sĩ / Lễ tân qua Token (Public)

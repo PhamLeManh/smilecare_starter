@@ -9,6 +9,7 @@ const crypto_1 = __importDefault(require("crypto"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const db_1 = require("../../database/db");
 const env_1 = require("../../config/env");
+const mail_service_1 = require("../../shared/mail.service");
 class AuthService {
     // Lấy role_id từ role code
     async getRoleIdByCode(code) {
@@ -18,21 +19,31 @@ class AuthService {
         }
         return rows[0].id;
     }
-    // 1. BỆNH NHÂN TỰ ĐĂNG KÝ
+    // 1. BỆNH NHÂN TỰ ĐĂNG KÝ (Gửi mã OTP về Gmail)
     async registerPatient(data) {
         const connection = await db_1.pool.getConnection();
         try {
             await connection.beginTransaction();
-            // Kiểm tra trùng SĐT hoặc Email
-            const [existingUsers] = await connection.execute('SELECT id FROM users WHERE phone = ? OR (email IS NOT NULL AND email = ?)', [data.phone, data.email || null]);
-            if (existingUsers.length > 0) {
-                throw new Error('Số điện thoại hoặc Email này đã được đăng ký trong hệ thống');
+            // Kiểm tra trùng SĐT hoặc Email của tài khoản ĐÃ KÍCH HOẠT (ACTIVE)
+            const [existingActive] = await connection.execute('SELECT id, email, phone FROM users WHERE (phone = ? OR email = ?) AND status = "ACTIVE"', [data.phone, data.email]);
+            if (existingActive.length > 0) {
+                if (existingActive[0].email === data.email) {
+                    throw new Error('Địa chỉ Gmail này đã được sử dụng. Vui lòng đăng nhập hoặc sử dụng email khác.');
+                }
+                throw new Error('Số điện thoại này đã được đăng ký. Vui lòng đăng nhập hoặc sử dụng số khác.');
+            }
+            // Nếu có tài khoản PENDING_ACTIVATION cũ với email/sđt này (chưa xác minh OTP), dọn dẹp để tạo mới
+            const [pendingUsers] = await connection.execute('SELECT id FROM users WHERE (phone = ? OR email = ?) AND status = "PENDING_ACTIVATION"', [data.phone, data.email]);
+            for (const pu of pendingUsers) {
+                await connection.execute('DELETE FROM user_tokens WHERE user_id = ?', [pu.id]);
+                await connection.execute('DELETE FROM patients WHERE user_id = ?', [pu.id]);
+                await connection.execute('DELETE FROM users WHERE id = ?', [pu.id]);
             }
             const roleId = await this.getRoleIdByCode('PATIENT');
             const passwordHash = await bcryptjs_1.default.hash(data.password, 10);
-            // Tạo user mới
-            const [userResult] = await connection.execute(`INSERT INTO users (role_id, email, phone, password_hash, full_name, status, phone_verified_at)
-         VALUES (?, ?, ?, ?, ?, 'ACTIVE', NOW())`, [roleId, data.email || null, data.phone, passwordHash, data.fullName]);
+            // Tạo user mới ở trạng thái PENDING_ACTIVATION
+            const [userResult] = await connection.execute(`INSERT INTO users (role_id, email, phone, password_hash, full_name, status)
+         VALUES (?, ?, ?, ?, ?, 'PENDING_ACTIVATION')`, [roleId, data.email, data.phone, passwordHash, data.fullName]);
             const userId = userResult.insertId;
             // Sinh mã bệnh nhân duy nhất (VD: BN-2026-XXXX)
             const patientCode = `BN-${new Date().getFullYear()}-${String(userId).padStart(4, '0')}`;
@@ -45,25 +56,24 @@ class AuthService {
                 data.gender || 'OTHER',
                 data.dob || null,
                 data.phone,
-                data.email || null,
+                data.email,
                 data.address || null,
             ]);
+            // Tạo mã OTP 6 chữ số ngẫu nhiên
+            const otp = String(crypto_1.default.randomInt(100000, 999999));
+            const expiresAt = new Date(Date.now() + env_1.env.OTP_EXPIRES_MINUTES * 60 * 1000);
+            await connection.execute(`INSERT INTO user_tokens (user_id, token, type, expires_at)
+         VALUES (?, ?, 'OTP', ?)`, [userId, otp, expiresAt]);
             await connection.commit();
-            // Tạo access token để bệnh nhân đăng nhập ngay
-            const tokenPayload = {
-                id: userId,
-                role: 'PATIENT',
-                email: data.email,
-                phone: data.phone,
-                fullName: data.fullName,
-            };
-            const accessToken = jsonwebtoken_1.default.sign(tokenPayload, env_1.env.JWT.ACCESS_SECRET, {
-                expiresIn: env_1.env.JWT.ACCESS_EXPIRES_IN,
-            });
+            // Gửi email chứa mã OTP
+            await mail_service_1.mailService.sendRegistrationOtp(data.email, data.fullName, otp);
             return {
-                user: tokenPayload,
-                patientCode,
-                accessToken,
+                userId,
+                email: data.email,
+                fullName: data.fullName,
+                expiresInMinutes: env_1.env.OTP_EXPIRES_MINUTES,
+                requiresOtp: true,
+                message: `Mã OTP đã được gửi về Gmail: ${data.email}. Vui lòng kiểm tra hộp thư để xác nhận.`,
             };
         }
         catch (error) {
@@ -73,6 +83,99 @@ class AuthService {
         finally {
             connection.release();
         }
+    }
+    // 1.1 XÁC THỰC MÃ OTP ĐĂNG KÝ
+    async verifyRegistrationOtp(email, otp) {
+        const connection = await db_1.pool.getConnection();
+        try {
+            await connection.beginTransaction();
+            const [users] = await connection.execute(`SELECT u.id, u.email, u.phone, u.full_name, u.status, r.code as role_code, p.patient_code
+         FROM users u
+         JOIN roles r ON u.role_id = r.id
+         LEFT JOIN patients p ON p.user_id = u.id
+         WHERE u.email = ?
+         LIMIT 1`, [email]);
+            if (users.length === 0) {
+                throw new Error('Không tìm thấy thông tin đăng ký cho email này. Vui lòng đăng ký lại.');
+            }
+            const user = users[0];
+            if (user.status === 'ACTIVE') {
+                throw new Error('Tài khoản này đã được kích hoạt trước đó. Vui lòng đăng nhập.');
+            }
+            // Kiểm tra mã OTP trong user_tokens
+            const [tokens] = await connection.execute(`SELECT id, token, expires_at, used_at
+         FROM user_tokens
+         WHERE user_id = ? AND token = ? AND type = 'OTP'
+         ORDER BY id DESC
+         LIMIT 1`, [user.id, otp.trim()]);
+            if (tokens.length === 0) {
+                throw new Error('Mã OTP không chính xác. Vui lòng kiểm tra lại Gmail.');
+            }
+            const tokenRecord = tokens[0];
+            if (tokenRecord.used_at) {
+                throw new Error('Mã OTP này đã được sử dụng trước đó.');
+            }
+            if (new Date(tokenRecord.expires_at) < new Date()) {
+                throw new Error('Mã OTP đã hết hạn. Vui lòng nhấn "Gửi lại mã OTP" để nhận mã mới.');
+            }
+            // Đánh dấu OTP đã dùng
+            await connection.execute('UPDATE user_tokens SET used_at = NOW() WHERE id = ?', [tokenRecord.id]);
+            // Kích hoạt người dùng thành ACTIVE
+            await connection.execute(`UPDATE users SET status = 'ACTIVE', email_verified_at = NOW(), phone_verified_at = NOW() WHERE id = ?`, [user.id]);
+            await connection.commit();
+            // Đăng nhập tự động: Sinh JWT Tokens
+            const tokenPayload = {
+                id: user.id,
+                role: user.role_code,
+                email: user.email,
+                phone: user.phone,
+                fullName: user.full_name,
+            };
+            const accessToken = jsonwebtoken_1.default.sign(tokenPayload, env_1.env.JWT.ACCESS_SECRET, {
+                expiresIn: env_1.env.JWT.ACCESS_EXPIRES_IN,
+            });
+            const refreshToken = jsonwebtoken_1.default.sign({ id: user.id }, env_1.env.JWT.REFRESH_SECRET, {
+                expiresIn: env_1.env.JWT.REFRESH_EXPIRES_IN,
+            });
+            return {
+                user: tokenPayload,
+                patientCode: user.patient_code,
+                accessToken,
+                refreshToken,
+                message: 'Kích hoạt tài khoản thành công! Chào mừng bạn đến với SmileCare.',
+            };
+        }
+        catch (error) {
+            await connection.rollback();
+            throw error;
+        }
+        finally {
+            connection.release();
+        }
+    }
+    // 1.2 GỬI LẠI MÃ OTP
+    async resendRegistrationOtp(email) {
+        const [users] = await db_1.pool.execute(`SELECT id, full_name, status FROM users WHERE email = ? LIMIT 1`, [email]);
+        if (users.length === 0) {
+            throw new Error('Không tìm thấy thông tin đăng ký cho email này.');
+        }
+        const user = users[0];
+        if (user.status === 'ACTIVE') {
+            throw new Error('Tài khoản đã được kích hoạt. Bạn có thể đăng nhập ngay.');
+        }
+        // Xóa các mã OTP cũ chưa dùng
+        await db_1.pool.execute('DELETE FROM user_tokens WHERE user_id = ? AND type = "OTP"', [user.id]);
+        // Tạo mã OTP mới
+        const otp = String(crypto_1.default.randomInt(100000, 999999));
+        const expiresAt = new Date(Date.now() + env_1.env.OTP_EXPIRES_MINUTES * 60 * 1000);
+        await db_1.pool.execute(`INSERT INTO user_tokens (user_id, token, type, expires_at)
+       VALUES (?, ?, 'OTP', ?)`, [user.id, otp, expiresAt]);
+        // Gửi email
+        await mail_service_1.mailService.sendRegistrationOtp(email, user.full_name, otp);
+        return {
+            success: true,
+            message: `Đã gửi lại mã OTP mới về Gmail: ${email}`,
+        };
     }
     // 2. ĐĂNG NHẬP (Chung cho cả 4 phân hệ)
     async login(identifier, passwordPlain) {

@@ -8,7 +8,9 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (identifier: string, passwordPlain: string) => Promise<AuthUser>;
-  register: (patientData: any) => Promise<AuthUser>;
+  register: (patientData: any) => Promise<any>;
+  verifyOtp: (email: string, otp: string) => Promise<AuthUser>;
+  resendOtp: (email: string) => Promise<string>;
   logout: () => void;
   switchRoleDev: (role: UserRole) => void;
   hasRole: (roles: UserRole | UserRole[]) => boolean;
@@ -73,12 +75,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const register = async (patientData: any): Promise<AuthUser> => {
+  const register = async (patientData: any): Promise<any> => {
     setIsLoading(true);
     try {
-      const data = await apiRequest<{ user: AuthUser; accessToken: string }>('/auth/register-patient', {
+      const data = await apiRequest<any>('/auth/register-patient', {
         method: 'POST',
         body: JSON.stringify(patientData),
+      });
+      return data;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const verifyOtp = async (email: string, otp: string): Promise<AuthUser> => {
+    setIsLoading(true);
+    try {
+      const data = await apiRequest<{ user: AuthUser; accessToken: string }>('/auth/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email, otp }),
       });
 
       setUser(data.user);
@@ -89,6 +104,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const resendOtp = async (email: string): Promise<string> => {
+    const data = await apiRequest<{ message: string }>('/auth/resend-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+    return data.message;
   };
 
   const logout = () => {
@@ -134,6 +157,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         register,
+        verifyOtp,
+        resendOtp,
         logout,
         switchRoleDev,
         hasRole,

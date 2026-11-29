@@ -3,11 +3,20 @@ import { z } from 'zod';
 export const registerPatientSchema = z.object({
   fullName: z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150),
   phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng (9-11 số)'),
-  email: z.string().email('Email không đúng định dạng').optional().or(z.literal('')),
+  email: z.string().email('Vui lòng nhập địa chỉ Gmail chính xác để nhận mã xác nhận OTP'),
   password: z.string().min(6, 'Mật khẩu phải từ 6 ký tự trở lên'),
   gender: z.enum(['MALE', 'FEMALE', 'OTHER']).default('OTHER'),
   dob: z.string().optional(),
   address: z.string().optional(),
+});
+
+export const verifyOtpSchema = z.object({
+  email: z.string().email('Email không đúng định dạng'),
+  otp: z.string().length(6, 'Mã OTP gồm đúng 6 chữ số').regex(/^[0-9]{6}$/, 'Mã OTP chỉ bao gồm chữ số'),
+});
+
+export const resendOtpSchema = z.object({
+  email: z.string().email('Email không đúng định dạng'),
 });
 
 export const loginSchema = z.object({

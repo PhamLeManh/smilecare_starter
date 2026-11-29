@@ -8,10 +8,32 @@ class AuthController {
     async registerPatient(req, res, next) {
         try {
             const result = await auth_service_1.authService.registerPatient(req.body);
-            return (0, response_1.sendSuccess)(res, result, 'Đăng ký tài khoản bệnh nhân thành công', 201);
+            return (0, response_1.sendSuccess)(res, result, result.message, 201);
         }
         catch (error) {
             return (0, response_1.sendError)(res, error.message || 'Lỗi khi đăng ký tài khoản', 400);
+        }
+    }
+    // POST /api/auth/verify-otp (Public)
+    async verifyOtp(req, res, next) {
+        try {
+            const { email, otp } = req.body;
+            const result = await auth_service_1.authService.verifyRegistrationOtp(email, otp);
+            return (0, response_1.sendSuccess)(res, result, result.message);
+        }
+        catch (error) {
+            return (0, response_1.sendError)(res, error.message || 'Xác thực mã OTP thất bại', 400);
+        }
+    }
+    // POST /api/auth/resend-otp (Public)
+    async resendOtp(req, res, next) {
+        try {
+            const { email } = req.body;
+            const result = await auth_service_1.authService.resendRegistrationOtp(email);
+            return (0, response_1.sendSuccess)(res, result, result.message);
+        }
+        catch (error) {
+            return (0, response_1.sendError)(res, error.message || 'Lỗi khi gửi lại mã OTP', 400);
         }
     }
     // POST /api/auth/login
