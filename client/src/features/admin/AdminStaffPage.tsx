@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import {
-  UserPlus, CheckCircle2, Copy, Pencil, Trash2, Lock, Unlock, X, Save, AlertTriangle,
+  UserPlus, CheckCircle2, Copy, Pencil, Trash2, Lock, Unlock, X, Save, AlertTriangle, Mail,
 } from 'lucide-react';
 import { UserRole } from '../../types/auth';
 
@@ -40,7 +40,15 @@ export const AdminStaffPage: React.FC = () => {
 
   // ── Modal Mời nhân viên mới ────────────────────────────────────────
   const [showInviteModal, setShowInviteModal] = useState(false);
-  const [createdInvite, setCreatedInvite] = useState<{ token: string; link: string; email: string } | null>(null);
+  const [createdInvite, setCreatedInvite] = useState<{
+    token: string;
+    link: string;
+    email: string;
+    emailSent?: boolean;
+    emailError?: string;
+  } | null>(null);
+  const [resendingId, setResendingId] = useState<number | null>(null);
+  const [banner, setBanner] = useState<{ type: 'success' | 'warning'; text: string } | null>(null);
   const [inviteForm, setInviteForm] = useState({
     role: 'DENTIST' as UserRole,
     employeeCode: '',
@@ -89,12 +97,54 @@ export const AdminStaffPage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify(inviteForm),
       });
-      setCreatedInvite({ token: res.activationToken, link: res.activationLink, email: res.email });
+      setCreatedInvite({
+        token: res.activationToken,
+        link: res.activationLink,
+        email: res.email,
+        emailSent: res.emailSent,
+        emailError: res.emailError,
+      });
+      setInviteForm({
+        role: 'DENTIST',
+        employeeCode: '',
+        fullName: '',
+        email: '',
+        phone: '',
+        specialty: '',
+        licenseNumber: '',
+        department: '',
+      });
       await fetchStaff();
     } catch (err: any) {
       alert('Lỗi: ' + (err.message || 'Không thể tạo tài khoản'));
     } finally {
       setInviteLoading(false);
+    }
+  };
+
+  // ── Gửi lại email kích hoạt ────────────────────────────────────────
+  const handleResendActivation = async (item: StaffItem) => {
+    setResendingId(item.id);
+    try {
+      const res = await apiRequest<any>(`/auth/users/${item.id}/resend-activation`, {
+        method: 'POST',
+      });
+      if (res.emailSent) {
+        setBanner({
+          type: 'success',
+          text: `Đã gửi lại liên kết kích hoạt tài khoản tới Gmail: ${res.email}`,
+        });
+      } else {
+        setBanner({
+          type: 'warning',
+          text: `Đã tạo liên kết kích hoạt mới cho ${item.full_name} nhưng chưa gửi được qua SMTP (${res.emailError || 'lỗi SMTP'}).`,
+        });
+      }
+      setTimeout(() => setBanner(null), 5000);
+    } catch (err: any) {
+      alert('Lỗi: ' + (err.message || 'Không thể gửi lại email kích hoạt'));
+    } finally {
+      setResendingId(null);
     }
   };
 
@@ -181,13 +231,33 @@ export const AdminStaffPage: React.FC = () => {
             Quản Lý Tài Khoản Nhân Sự & Phân Quyền
           </h1>
           <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-            Cấp tài khoản Bác sĩ, Lễ tân và tạo liên kết kích hoạt bảo mật qua email (Token 48h)
+            Cấp tài khoản Bác sĩ, Lễ tân và tự động gửi liên kết kích hoạt bảo mật về Gmail (hiệu lực 48h)
           </p>
         </div>
         <button onClick={() => { setShowInviteModal(true); setCreatedInvite(null); }} className="btn btn-primary">
           <UserPlus size={16} /> Thêm Bác Sĩ / Lễ Tân Mới
         </button>
       </div>
+
+      {banner && (
+        <div
+          style={{
+            background: banner.type === 'success' ? '#ecfdf5' : '#fffbeb',
+            border: `1px solid ${banner.type === 'success' ? '#a7f3d0' : '#fde68a'}`,
+            color: banner.type === 'success' ? '#065f46' : '#92400e',
+            padding: '0.85rem 1.25rem',
+            borderRadius: '10px',
+            marginBottom: '1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+          }}
+        >
+          <CheckCircle2 size={18} /> {banner.text}
+        </div>
+      )}
 
       {/* Staff Table */}
       <div className="glass-panel" style={{ padding: '1.75rem' }}>
@@ -253,6 +323,18 @@ export const AdminStaffPage: React.FC = () => {
                         <Pencil size={15} />
                       </button>
 
+                      {/* Nút Gửi lại link kích hoạt qua Gmail */}
+                      {item.status === 'PENDING_ACTIVATION' && (
+                        <button
+                          onClick={() => handleResendActivation(item)}
+                          disabled={resendingId === item.id}
+                          title="Gửi lại link kích hoạt qua Gmail"
+                          style={{ background: '#ecfdf5', border: 'none', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer', color: '#0d9488' }}
+                        >
+                          <Mail size={15} />
+                        </button>
+                      )}
+
                       {/* Nút Khóa / Mở khóa */}
                       {item.status !== 'PENDING_ACTIVATION' && item.id !== user?.id && (
                         <button
@@ -297,7 +379,7 @@ export const AdminStaffPage: React.FC = () => {
                   Cấp Tài Khoản Bác Sĩ / Lễ Tân
                 </h2>
                 <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                  Admin nhập thông tin → Hệ thống sinh mã kích hoạt (48h) → Nhân viên mở link và tự đặt mật khẩu.
+                  Admin nhập thông tin → Hệ thống tạo tài khoản (48h) &amp; gửi link kích hoạt về Gmail để nhân viên tự đặt mật khẩu.
                 </p>
               </div>
               <button onClick={() => setShowInviteModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}>
@@ -306,12 +388,37 @@ export const AdminStaffPage: React.FC = () => {
             </div>
 
             {createdInvite ? (
-              <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '8px', padding: '1.25rem', marginBottom: '1.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#065f46', fontWeight: 700, marginBottom: '0.75rem' }}>
-                  <CheckCircle2 size={18} /> Đã Tạo Tài Khoản & Mã Kích Hoạt Thành Công!
+              <div
+                style={{
+                  background: createdInvite.emailSent ? '#ecfdf5' : '#fffbeb',
+                  border: `1px solid ${createdInvite.emailSent ? '#a7f3d0' : '#fde68a'}`,
+                  borderRadius: '8px',
+                  padding: '1.25rem',
+                  marginBottom: '1.5rem',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    color: createdInvite.emailSent ? '#065f46' : '#92400e',
+                    fontWeight: 700,
+                    marginBottom: '0.75rem',
+                  }}
+                >
+                  <CheckCircle2 size={18} />
+                  {createdInvite.emailSent
+                    ? 'Đã Tạo Tài Khoản & Gửi Link Kích Hoạt Về Gmail!'
+                    : 'Đã Tạo Tài Khoản (Chưa Gửi Được Gmail Tự Động)'}
                 </div>
-                <div style={{ fontSize: '0.85rem', color: '#047857', marginBottom: '0.75rem' }}>
+                <div style={{ fontSize: '0.85rem', color: createdInvite.emailSent ? '#047857' : '#b45309', marginBottom: '0.75rem' }}>
                   Email nhận: <strong>{createdInvite.email}</strong>
+                  {!createdInvite.emailSent && createdInvite.emailError && (
+                    <div style={{ marginTop: '0.35rem', fontSize: '0.8rem' }}>
+                      Lý do: {createdInvite.emailError}. Vui lòng sao chép link bên dưới để gửi thủ công.
+                    </div>
+                  )}
                 </div>
                 <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', padding: '0.75rem', borderRadius: '6px', fontSize: '0.8rem', wordBreak: 'break-all', marginBottom: '0.75rem' }}>
                   {createdInvite.link}

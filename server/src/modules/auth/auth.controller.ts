@@ -50,14 +50,27 @@ export class AuthController {
   async inviteStaff(req: Request, res: Response, next: NextFunction): Promise<any> {
     try {
       const result = await authService.inviteStaffOrDentist(req.body);
-      return sendSuccess(
-        res,
-        result,
-        `Tạo tài khoản và tạo liên kết kích hoạt thành công cho vai trò: ${req.body.role}`,
-        201
-      );
+      const message = result.emailSent
+        ? `Tạo tài khoản và đã gửi liên kết kích hoạt tới Gmail ${result.email}`
+        : `Tạo tài khoản thành công cho vai trò ${req.body.role} (chưa gửi được qua SMTP, vui lòng dùng link kích hoạt)`;
+      return sendSuccess(res, result, message, 201);
     } catch (error: any) {
       return sendError(res, error.message || 'Lỗi khi tạo lời mời tài khoản', 400);
+    }
+  }
+
+  // POST /api/auth/users/:id/resend-activation (ADMIN Only)
+  async resendStaffActivation(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      const targetId = parseInt(req.params.id, 10);
+      if (isNaN(targetId)) return sendError(res, 'ID người dùng không hợp lệ', 400);
+      const result = await authService.resendStaffActivation(targetId);
+      const message = result.emailSent
+        ? `Đã gửi lại liên kết kích hoạt tới Gmail ${result.email}`
+        : `Đã tạo liên kết kích hoạt mới nhưng chưa gửi được qua SMTP`;
+      return sendSuccess(res, result, message);
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi gửi lại liên kết kích hoạt', 400);
     }
   }
 
@@ -135,6 +148,84 @@ export class AuthController {
       return sendSuccess(res, result, 'Đã xóa tài khoản thành công');
     } catch (error: any) {
       return sendError(res, error.message || 'Lỗi khi xóa tài khoản', 400);
+    }
+  }
+
+  // GET /api/auth/patients (ADMIN Only)
+  async listPatients(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+      const patients = await authService.listPatientAccounts(search, status);
+      return sendSuccess(res, patients, 'Lấy danh sách tài khoản bệnh nhân thành công');
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi lấy danh sách tài khoản bệnh nhân', 400);
+    }
+  }
+
+  // POST /api/auth/patients (ADMIN Only)
+  async createPatient(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      const result = await authService.createPatientAccount(req.body);
+      return sendSuccess(res, result, 'Tạo tài khoản bệnh nhân thành công', 201);
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi tạo tài khoản bệnh nhân', 400);
+    }
+  }
+
+  // PUT /api/auth/patients/:id (ADMIN Only)
+  async updatePatient(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      const targetId = parseInt(req.params.id, 10);
+      if (isNaN(targetId)) return sendError(res, 'ID tài khoản không hợp lệ', 400);
+      const result = await authService.updatePatientAccount(targetId, req.body);
+      return sendSuccess(res, result, 'Cập nhật thông tin tài khoản bệnh nhân thành công');
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi cập nhật tài khoản bệnh nhân', 400);
+    }
+  }
+
+  // PATCH /api/auth/patients/:id/status (ADMIN Only)
+  async updatePatientStatus(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      const targetId = parseInt(req.params.id, 10);
+      if (isNaN(targetId)) return sendError(res, 'ID tài khoản không hợp lệ', 400);
+      const { status } = req.body;
+      const result = await authService.updatePatientAccountStatus(targetId, status);
+      const msg =
+        status === 'SUSPENDED'
+          ? 'Đã khóa tài khoản bệnh nhân thành công'
+          : 'Đã kích hoạt / mở khóa tài khoản bệnh nhân thành công';
+      return sendSuccess(res, result, msg);
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi cập nhật trạng thái tài khoản bệnh nhân', 400);
+    }
+  }
+
+  // PATCH /api/auth/patients/:id/reset-password (ADMIN Only)
+  async resetPatientPassword(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      const targetId = parseInt(req.params.id, 10);
+      if (isNaN(targetId)) return sendError(res, 'ID tài khoản không hợp lệ', 400);
+      const result = await authService.resetPatientPassword(targetId, req.body.password);
+      return sendSuccess(res, result, 'Đặt lại mật khẩu cho bệnh nhân thành công');
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi đặt lại mật khẩu', 400);
+    }
+  }
+
+  // DELETE /api/auth/patients/:id (ADMIN Only)
+  async deletePatient(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      const targetId = parseInt(req.params.id, 10);
+      if (isNaN(targetId)) return sendError(res, 'ID tài khoản không hợp lệ', 400);
+      const result = await authService.deletePatientAccount(targetId);
+      const msg = result.preservedClinicalRecord
+        ? 'Đã xóa tài khoản đăng nhập (giữ lại hồ sơ khám bệnh liên quan)'
+        : 'Đã xóa tài khoản bệnh nhân thành công';
+      return sendSuccess(res, result, msg);
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi xóa tài khoản bệnh nhân', 400);
     }
   }
 }

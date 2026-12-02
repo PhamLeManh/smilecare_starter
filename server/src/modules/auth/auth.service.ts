@@ -376,6 +376,17 @@ export class AuthService {
 
       const activationLink = `${env.FRONTEND_URL}/activate?token=${token}`;
 
+      // Gửi liên kết kích hoạt về Gmail của nhân sự
+      const mailResult = await mailService.sendStaffActivationEmail({
+        toEmail: data.email,
+        fullName: data.fullName,
+        role: data.role,
+        employeeCode: data.employeeCode,
+        activationLink,
+        token,
+        expiresHours: env.ACTIVATION_EXPIRES_HOURS,
+      });
+
       return {
         userId,
         email: data.email,
@@ -383,6 +394,90 @@ export class AuthService {
         activationToken: token,
         activationLink,
         expiresAt,
+        emailSent: mailResult.sent,
+        emailMode: mailResult.mode,
+        emailError: mailResult.errorMessage,
+      };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
+  // 3.1 ADMIN: GỬI LẠI EMAIL KÍCH HOẠT CHO NHÂN SỰ CHỜ KÍCH HOẠT
+  async resendStaffActivation(targetId: number) {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+
+      const [rows] = await connection.execute<RowDataPacket[]>(
+        `SELECT
+           u.id,
+           u.email,
+           u.full_name,
+           u.status,
+           r.code as role_code,
+           COALESCE(d.employee_code, s.employee_code, '') as employee_code
+         FROM users u
+         JOIN roles r ON u.role_id = r.id
+         LEFT JOIN dentists d ON d.user_id = u.id
+         LEFT JOIN staff s ON s.user_id = u.id
+         WHERE u.id = ? LIMIT 1`,
+        [targetId]
+      );
+
+      if (rows.length === 0) throw new Error('Nhân sự không tồn tại');
+      const staff = rows[0];
+
+      if (!['DENTIST', 'RECEPTIONIST', 'ADMIN'].includes(staff.role_code)) {
+        throw new Error('Tài khoản này không thuộc phân hệ nhân sự');
+      }
+      if (!staff.email) {
+        throw new Error('Nhân sự chưa có địa chỉ email để gửi liên kết kích hoạt');
+      }
+      if (staff.status !== 'PENDING_ACTIVATION') {
+        throw new Error('Tài khoản này đã được kích hoạt hoặc đang ở trạng thái không chờ kích hoạt');
+      }
+
+      // Xóa token kích hoạt cũ chưa dùng để tránh trùng lặp
+      await connection.execute(
+        `DELETE FROM user_tokens WHERE user_id = ? AND type = 'ACTIVATION' AND used_at IS NULL`,
+        [targetId]
+      );
+
+      const token = crypto.randomBytes(32).toString('hex');
+      const expiresAt = new Date(Date.now() + env.ACTIVATION_EXPIRES_HOURS * 3600 * 1000);
+
+      await connection.execute(
+        `INSERT INTO user_tokens (user_id, token, type, expires_at)
+         VALUES (?, ?, 'ACTIVATION', ?)`,
+        [targetId, token, expiresAt]
+      );
+
+      await connection.commit();
+
+      const activationLink = `${env.FRONTEND_URL}/activate?token=${token}`;
+      const mailResult = await mailService.sendStaffActivationEmail({
+        toEmail: staff.email,
+        fullName: staff.full_name,
+        role: staff.role_code as 'DENTIST' | 'RECEPTIONIST' | 'ADMIN',
+        employeeCode: staff.employee_code || `NV-${staff.id}`,
+        activationLink,
+        token,
+        expiresHours: env.ACTIVATION_EXPIRES_HOURS,
+      });
+
+      return {
+        userId: staff.id,
+        email: staff.email,
+        activationToken: token,
+        activationLink,
+        expiresAt,
+        emailSent: mailResult.sent,
+        emailMode: mailResult.mode,
+        emailError: mailResult.errorMessage,
       };
     } catch (error) {
       await connection.rollback();
@@ -688,6 +783,303 @@ export class AuthService {
 
       await connection.commit();
       return { deleted: true };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
+  // 10. ADMIN: LẤY DANH SÁCH TÀI KHOẢN BỆNH NHÂN
+  async listPatientAccounts(search?: string, status?: string) {
+    let whereClause = "WHERE r.code = 'PATIENT'";
+    const params: any[] = [];
+
+    if (status && ['ACTIVE', 'PENDING_ACTIVATION', 'SUSPENDED'].includes(status)) {
+      whereClause += ' AND u.status = ?';
+      params.push(status);
+    }
+
+    if (search && search.trim()) {
+      const kw = `%${search.trim()}%`;
+      whereClause += ' AND (u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR p.patient_code LIKE ?)';
+      params.push(kw, kw, kw, kw);
+    }
+
+    const [rows] = await pool.execute<RowDataPacket[]>(
+      `SELECT
+         u.id,
+         u.email,
+         u.phone,
+         u.full_name,
+         u.status,
+         u.email_verified_at,
+         u.last_login_at,
+         u.created_at,
+         p.id as patient_id,
+         p.patient_code,
+         p.gender,
+         p.dob,
+         p.address,
+         COALESCE(apt.appointment_count, 0) as appointment_count
+       FROM users u
+       JOIN roles r ON u.role_id = r.id
+       LEFT JOIN patients p ON p.user_id = u.id
+       LEFT JOIN (
+         SELECT patient_id, COUNT(*) as appointment_count
+         FROM appointments
+         GROUP BY patient_id
+       ) apt ON apt.patient_id = p.id
+       ${whereClause}
+       ORDER BY u.created_at DESC, u.id DESC`,
+      params
+    );
+
+    return rows;
+  }
+
+  // 11. ADMIN: TẠO TÀI KHOẢN BỆNH NHÂN MỚI (Kích hoạt sẵn ACTIVE)
+  async createPatientAccount(data: {
+    fullName: string;
+    phone: string;
+    email: string;
+    password: string;
+    gender?: 'MALE' | 'FEMALE' | 'OTHER';
+    dob?: string;
+    address?: string;
+  }) {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+
+      const [existing] = await connection.execute<RowDataPacket[]>(
+        'SELECT id, email, phone FROM users WHERE email = ? OR phone = ? LIMIT 1',
+        [data.email, data.phone]
+      );
+      if (existing.length > 0) {
+        if (existing[0].email === data.email) {
+          throw new Error('Email này đã tồn tại trong hệ thống');
+        }
+        throw new Error('Số điện thoại này đã được sử dụng');
+      }
+
+      const roleId = await this.getRoleIdByCode('PATIENT');
+      const passwordHash = await bcrypt.hash(data.password, 10);
+
+      const [userResult] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO users (role_id, email, phone, password_hash, full_name, status, email_verified_at)
+         VALUES (?, ?, ?, ?, ?, 'ACTIVE', NOW())`,
+        [roleId, data.email, data.phone, passwordHash, data.fullName]
+      );
+      const userId = userResult.insertId;
+
+      const patientCode = `BN-${new Date().getFullYear()}-${String(userId).padStart(4, '0')}`;
+      await connection.execute(
+        `INSERT INTO patients (user_id, patient_code, full_name, gender, dob, phone, email, address)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          userId,
+          patientCode,
+          data.fullName,
+          data.gender || 'OTHER',
+          data.dob ? data.dob : null,
+          data.phone,
+          data.email,
+          data.address ? data.address : null,
+        ]
+      );
+
+      await connection.commit();
+      return {
+        id: userId,
+        patientCode,
+        email: data.email,
+        fullName: data.fullName,
+        status: 'ACTIVE',
+      };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
+  // Helper kiểm tra tài khoản có tồn tại và thuộc vai trò PATIENT hay không
+  private async assertPatientAccount(
+    executor: { execute: typeof pool.execute },
+    targetId: number
+  ): Promise<RowDataPacket> {
+    const [userRows] = await executor.execute<RowDataPacket[]>(
+      `SELECT u.id, u.email, u.phone, u.full_name, u.status, r.code as role_code
+       FROM users u
+       JOIN roles r ON u.role_id = r.id
+       WHERE u.id = ? LIMIT 1`,
+      [targetId]
+    );
+    if (userRows.length === 0) throw new Error('Tài khoản bệnh nhân không tồn tại');
+    if (userRows[0].role_code !== 'PATIENT') {
+      throw new Error('Tài khoản này không phải tài khoản bệnh nhân');
+    }
+    return userRows[0];
+  }
+
+  // 12. ADMIN: CẬP NHẬT THÔNG TIN TÀI KHOẢN BỆNH NHÂN
+  async updatePatientAccount(
+    targetId: number,
+    data: {
+      fullName?: string;
+      phone?: string;
+      email?: string;
+      gender?: 'MALE' | 'FEMALE' | 'OTHER';
+      dob?: string | null;
+      address?: string | null;
+    }
+  ) {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await this.assertPatientAccount(connection, targetId);
+
+      if (data.email) {
+        const [dupEmail] = await connection.execute<RowDataPacket[]>(
+          'SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1',
+          [data.email, targetId]
+        );
+        if (dupEmail.length > 0) throw new Error('Email này đã được tài khoản khác sử dụng');
+      }
+
+      if (data.phone) {
+        const [dupPhone] = await connection.execute<RowDataPacket[]>(
+          'SELECT id FROM users WHERE phone = ? AND id != ? LIMIT 1',
+          [data.phone, targetId]
+        );
+        if (dupPhone.length > 0) throw new Error('Số điện thoại này đã được tài khoản khác sử dụng');
+      }
+
+      const userFields: string[] = [];
+      const userValues: any[] = [];
+      if (data.fullName) { userFields.push('full_name = ?'); userValues.push(data.fullName); }
+      if (data.phone) { userFields.push('phone = ?'); userValues.push(data.phone); }
+      if (data.email) { userFields.push('email = ?'); userValues.push(data.email); }
+      if (userFields.length > 0) {
+        userValues.push(targetId);
+        await connection.execute(`UPDATE users SET ${userFields.join(', ')} WHERE id = ?`, userValues);
+      }
+
+      const [patientRows] = await connection.execute<RowDataPacket[]>(
+        'SELECT id FROM patients WHERE user_id = ? LIMIT 1',
+        [targetId]
+      );
+
+      if (patientRows.length > 0) {
+        const patientFields: string[] = [];
+        const patientValues: any[] = [];
+        if (data.fullName) { patientFields.push('full_name = ?'); patientValues.push(data.fullName); }
+        if (data.phone) { patientFields.push('phone = ?'); patientValues.push(data.phone); }
+        if (data.email) { patientFields.push('email = ?'); patientValues.push(data.email); }
+        if (data.gender) { patientFields.push('gender = ?'); patientValues.push(data.gender); }
+        if (data.dob !== undefined) { patientFields.push('dob = ?'); patientValues.push(data.dob ? data.dob : null); }
+        if (data.address !== undefined) {
+          patientFields.push('address = ?');
+          patientValues.push(data.address ? data.address : null);
+        }
+        if (patientFields.length > 0) {
+          patientValues.push(targetId);
+          await connection.execute(`UPDATE patients SET ${patientFields.join(', ')} WHERE user_id = ?`, patientValues);
+        }
+      }
+
+      await connection.commit();
+      return { updated: true };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
+  // 13. ADMIN: KÍCH HOẠT / KHÓA / MỞ KHÓA TÀI KHOẢN BỆNH NHÂN
+  async updatePatientAccountStatus(targetId: number, newStatus: 'ACTIVE' | 'SUSPENDED') {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await this.assertPatientAccount(connection, targetId);
+
+      if (newStatus === 'ACTIVE') {
+        await connection.execute(
+          `UPDATE users
+           SET status = 'ACTIVE', email_verified_at = COALESCE(email_verified_at, NOW())
+           WHERE id = ?`,
+          [targetId]
+        );
+        await connection.execute(
+          `DELETE FROM user_tokens WHERE user_id = ? AND type = 'OTP' AND used_at IS NULL`,
+          [targetId]
+        );
+      } else {
+        await connection.execute(`UPDATE users SET status = 'SUSPENDED' WHERE id = ?`, [targetId]);
+      }
+
+      await connection.commit();
+      return { updated: true, status: newStatus };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
+  // 14. ADMIN: ĐẶT LẠI MẬT KHẨU CHO TÀI KHOẢN BỆNH NHÂN
+  async resetPatientPassword(targetId: number, newPasswordPlain: string) {
+    await this.assertPatientAccount(pool, targetId);
+
+    const passwordHash = await bcrypt.hash(newPasswordPlain, 10);
+    await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, targetId]);
+    return { updated: true };
+  }
+
+  // 15. ADMIN: XÓA TÀI KHOẢN BỆNH NHÂN (giữ hồ sơ y tế nếu đã phát sinh lịch hẹn/bệnh án/hóa đơn)
+  async deletePatientAccount(targetId: number) {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await this.assertPatientAccount(connection, targetId);
+
+      const [patientRows] = await connection.execute<RowDataPacket[]>(
+        'SELECT id FROM patients WHERE user_id = ? LIMIT 1',
+        [targetId]
+      );
+
+      let preservedClinicalRecord = false;
+      if (patientRows.length > 0) {
+        const patientId = patientRows[0].id;
+        const [usageRows] = await connection.execute<RowDataPacket[]>(
+          `SELECT
+             (SELECT COUNT(*) FROM appointments WHERE patient_id = ?) +
+             (SELECT COUNT(*) FROM queue_entries WHERE patient_id = ?) +
+             (SELECT COUNT(*) FROM encounters WHERE patient_id = ?) +
+             (SELECT COUNT(*) FROM prescriptions WHERE patient_id = ?) +
+             (SELECT COUNT(*) FROM invoices WHERE patient_id = ?) as ref_count`,
+          [patientId, patientId, patientId, patientId, patientId]
+        );
+
+        if (Number(usageRows[0]?.ref_count || 0) > 0) {
+          await connection.execute('UPDATE patients SET user_id = NULL WHERE id = ?', [patientId]);
+          preservedClinicalRecord = true;
+        } else {
+          await connection.execute('DELETE FROM patients WHERE id = ?', [patientId]);
+        }
+      }
+
+      await connection.execute('DELETE FROM user_tokens WHERE user_id = ?', [targetId]);
+      await connection.execute('DELETE FROM users WHERE id = ?', [targetId]);
+
+      await connection.commit();
+      return { deleted: true, preservedClinicalRecord };
     } catch (error) {
       await connection.rollback();
       throw error;

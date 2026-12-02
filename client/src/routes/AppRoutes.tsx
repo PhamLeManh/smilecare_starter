@@ -30,6 +30,7 @@ import { DentistTreatmentPlansPage } from '../features/treatments/DentistTreatme
 // Phân hệ D: Quản Trị Phòng Khám
 import { AdminDashboard } from '../features/admin/AdminDashboard';
 import { AdminStaffPage } from '../features/admin/AdminStaffPage';
+import { AdminPatientsPage } from '../features/admin/AdminPatientsPage';
 import { AdminServicesPage } from '../features/admin/AdminServicesPage';
 import { AdminReportsPage } from '../features/admin/AdminReportsPage';
 import { AdminAuditLogsPage } from '../features/admin/AdminAuditLogsPage';
@@ -108,6 +109,7 @@ export const AppRoutes: React.FC = () => {
       >
         <Route index element={<AdminDashboard />} />
         <Route path="staff" element={<AdminStaffPage />} />
+        <Route path="patients" element={<AdminPatientsPage />} />
         <Route path="services" element={<AdminServicesPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="audit-logs" element={<AdminAuditLogsPage />} />

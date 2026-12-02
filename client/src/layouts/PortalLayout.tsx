@@ -64,6 +64,7 @@ export const PortalLayout: React.FC = () => {
           navItems: [
             { to: '/admin', label: 'Bảng Điều Khiển Tổng', icon: <BarChart3 size={18} /> },
             { to: '/admin/staff', label: 'Tài Khoản & Nhân Sự', icon: <UserCheck size={18} /> },
+            { to: '/admin/patients', label: 'Tài Khoản Bệnh Nhân', icon: <Users size={18} /> },
             { to: '/admin/services', label: 'Dịch Vụ & Bảng Giá', icon: <DollarSign size={18} /> },
             { to: '/admin/reports', label: 'Báo Cáo Doanh Thu', icon: <Activity size={18} /> },
             { to: '/admin/audit-logs', label: 'Nhật Ký Hệ Thống', icon: <ShieldCheck size={18} /> },

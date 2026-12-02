@@ -12,6 +12,11 @@ async function startServer() {
     console.log(`📡 Môi trường: ${env.NODE_ENV}`);
     console.log(`🔗 Kiểm tra sức khỏe hệ thống: http://localhost:${env.PORT}/health`);
     console.log(`🔐 Auth Endpoints: http://localhost:${env.PORT}/api/auth`);
+    console.log(
+      env.SMTP.USER && env.SMTP.PASS
+        ? `📧 SMTP Mailer: Đã cấu hình (${env.SMTP.USER})`
+        : `⚠️ SMTP Mailer: Chưa cấu hình SMTP_USER / SMTP_PASS (OTP sẽ chỉ in ra console)`
+    );
     console.log(`====================================================`);
   });
 

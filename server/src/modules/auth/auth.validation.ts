@@ -29,7 +29,7 @@ export const inviteStaffSchema = z.object({
   employeeCode: z.string().min(2, 'Mã nhân viên tối thiểu 2 ký tự').max(30),
   fullName: z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150),
   email: z.string().email('Email công việc không đúng định dạng'),
-  phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng').optional(),
+  phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng').optional().or(z.literal('')),
   specialty: z.string().optional(), // Dành cho bác sĩ
   licenseNumber: z.string().optional(), // Số CCHN
   department: z.string().optional(), // Dành cho nhân sự / lễ tân
@@ -45,4 +45,31 @@ export const updateUserSchema = z.object({
   phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng').optional().or(z.literal('')),
   specialty: z.string().max(255).optional(), // Dành cho bác sĩ
   department: z.string().max(255).optional(), // Dành cho lễ tân / admin
+});
+
+export const createPatientAccountSchema = z.object({
+  fullName: z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150),
+  phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng (9-11 số)'),
+  email: z.string().email('Email không đúng định dạng'),
+  password: z.string().min(6, 'Mật khẩu phải từ 6 ký tự trở lên'),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER']).default('OTHER'),
+  dob: z.string().optional().or(z.literal('')),
+  address: z.string().max(255).optional().or(z.literal('')),
+});
+
+export const updatePatientAccountSchema = z.object({
+  fullName: z.string().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150).optional(),
+  phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng (9-11 số)').optional(),
+  email: z.string().email('Email không đúng định dạng').optional(),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional(),
+  dob: z.string().optional().nullable().or(z.literal('')),
+  address: z.string().max(255).optional().nullable().or(z.literal('')),
+});
+
+export const updateAccountStatusSchema = z.object({
+  status: z.enum(['ACTIVE', 'SUSPENDED']),
+});
+
+export const resetPatientPasswordSchema = z.object({
+  password: z.string().min(6, 'Mật khẩu mới phải từ 6 ký tự trở lên'),
 });

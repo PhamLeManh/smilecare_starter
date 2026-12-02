@@ -10,6 +10,10 @@ import {
   inviteStaffSchema,
   activateAccountSchema,
   updateUserSchema,
+  createPatientAccountSchema,
+  updatePatientAccountSchema,
+  updateAccountStatusSchema,
+  resetPatientPasswordSchema,
 } from './auth.validation';
 
 const router = Router();
@@ -58,6 +62,14 @@ router.post(
   authController.inviteStaff
 );
 
+// 4.1 Gửi lại email kích hoạt cho nhân sự đang chờ kích hoạt (Chỉ ADMIN)
+router.post(
+  '/users/:id/resend-activation',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  authController.resendStaffActivation
+);
+
 // 5. Lấy thông tin tài khoản hiện tại (Protected - Bất kỳ ai đã đăng nhập)
 router.get(
   '/me',
@@ -96,6 +108,53 @@ router.delete(
   authenticateJWT,
   authorizeRoles('ADMIN'),
   authController.deleteUser
+);
+
+// 10. Quản lý tài khoản bệnh nhân (Chỉ ADMIN)
+router.get(
+  '/patients',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  authController.listPatients
+);
+
+router.post(
+  '/patients',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  validateRequest(createPatientAccountSchema),
+  authController.createPatient
+);
+
+router.put(
+  '/patients/:id',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  validateRequest(updatePatientAccountSchema),
+  authController.updatePatient
+);
+
+router.patch(
+  '/patients/:id/status',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  validateRequest(updateAccountStatusSchema),
+  authController.updatePatientStatus
+);
+
+router.patch(
+  '/patients/:id/reset-password',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  validateRequest(resetPatientPasswordSchema),
+  authController.resetPatientPassword
+);
+
+router.delete(
+  '/patients/:id',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  authController.deletePatient
 );
 
 export default router;

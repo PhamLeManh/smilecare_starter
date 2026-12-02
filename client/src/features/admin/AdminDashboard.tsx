@@ -5,6 +5,7 @@ import { apiRequest } from '../../services/api';
 
 export const AdminDashboard: React.FC = () => {
   const [staffList, setStaffList] = useState<any[]>([]);
+  const [patientAccountCount, setPatientAccountCount] = useState(0);
   const [totalAppointments, setTotalAppointments] = useState(0);
 
   useEffect(() => {
@@ -12,6 +13,11 @@ export const AdminDashboard: React.FC = () => {
     apiRequest<any[]>('/auth/users')
       .then((data) => setStaffList(data || []))
       .catch(() => setStaffList([]));
+
+    // Load patient accounts count
+    apiRequest<any[]>('/auth/patients')
+      .then((data) => setPatientAccountCount(Array.isArray(data) ? data.length : 0))
+      .catch(() => setPatientAccountCount(0));
 
     // Load appointments
     apiRequest<any>('/appointments')
@@ -135,6 +141,27 @@ export const AdminDashboard: React.FC = () => {
                 <strong style={{ color: '#0f172a' }}>Quản Lý Bác Sĩ & Lễ Tân</strong>
                 <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.2rem 0 0 0' }}>
                   Cấp tài khoản mới, sửa thông tin, khóa và xóa tài khoản nhân sự.
+                </p>
+              </div>
+              <ArrowRight size={18} color="#0d9488" />
+            </Link>
+
+            <Link
+              to="/admin/patients"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '1rem',
+                borderRadius: '8px',
+                border: '1px solid #e2e8f0',
+                background: '#ffffff',
+              }}
+            >
+              <div>
+                <strong style={{ color: '#0f172a' }}>Quản Lý Tài Khoản Bệnh Nhân ({patientAccountCount})</strong>
+                <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.2rem 0 0 0' }}>
+                  Xem danh sách, tạo mới, kích hoạt, khóa/mở khóa và đặt lại mật khẩu bệnh nhân.
                 </p>
               </div>
               <ArrowRight size={18} color="#0d9488" />

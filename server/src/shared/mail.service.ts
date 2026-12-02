@@ -1,15 +1,44 @@
 import nodemailer, { Transporter } from 'nodemailer';
-import { env } from '../config/env';
+import { env, reloadEnv } from '../config/env';
+
+export interface MailSendResult {
+  sent: boolean;
+  mode: 'smtp' | 'console' | 'failed';
+  errorMessage?: string;
+}
+
+const ROLE_DISPLAY_NAME: Record<'DENTIST' | 'RECEPTIONIST' | 'ADMIN', string> = {
+  DENTIST: 'Bác sĩ Nha khoa',
+  RECEPTIONIST: 'Lễ tân phòng khám',
+  ADMIN: 'Quản trị viên',
+};
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export class MailService {
   private transporter: Transporter | null = null;
+  private lastConfigKey = '';
 
   constructor() {
     this.initTransporter();
   }
 
   private initTransporter() {
+    reloadEnv();
+
     if (env.SMTP.USER && env.SMTP.PASS) {
+      const configKey = `${env.SMTP.SERVICE}|${env.SMTP.HOST}|${env.SMTP.PORT}|${env.SMTP.USER}|${env.SMTP.PASS}`;
+      if (this.transporter && configKey === this.lastConfigKey) {
+        return;
+      }
+
       this.transporter = nodemailer.createTransport({
         service: env.SMTP.SERVICE === 'gmail' ? 'gmail' : undefined,
         host: env.SMTP.SERVICE !== 'gmail' ? env.SMTP.HOST : undefined,
@@ -20,8 +49,34 @@ export class MailService {
           pass: env.SMTP.PASS,
         },
       });
+      this.lastConfigKey = configKey;
     } else {
       this.transporter = null;
+      this.lastConfigKey = '';
+    }
+  }
+
+  private async dispatchEmail(toEmail: string, subject: string, html: string, fallbackNote: string): Promise<MailSendResult> {
+    this.initTransporter();
+
+    if (!this.transporter) {
+      console.log(`[MailService] Chưa cấu hình SMTP_USER / SMTP_PASS trong file .env. ${fallbackNote}`);
+      return { sent: false, mode: 'console', errorMessage: 'Chưa cấu hình SMTP_USER / SMTP_PASS trong file .env' };
+    }
+
+    try {
+      await this.transporter.sendMail({
+        from: env.SMTP.FROM,
+        to: toEmail,
+        subject,
+        html,
+      });
+      console.log(`[MailService] Đã gửi email thành công tới ${toEmail}`);
+      return { sent: true, mode: 'smtp' };
+    } catch (error: any) {
+      console.error(`[MailService Error] Không thể gửi email qua SMTP:`, error.message);
+      console.log(`[MailService Fallback] ${fallbackNote}`);
+      return { sent: false, mode: 'failed', errorMessage: error.message };
     }
   }
 
@@ -29,6 +84,7 @@ export class MailService {
    * Gửi mã OTP xác nhận đăng ký tài khoản bệnh nhân qua Gmail
    */
   async sendRegistrationOtp(toEmail: string, fullName: string, otp: string): Promise<boolean> {
+    const safeName = escapeHtml(fullName);
     const subject = `[SmileCare] Mã xác nhận đăng ký tài khoản: ${otp}`;
     const html = `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 580px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
@@ -38,7 +94,7 @@ export class MailService {
         </div>
         
         <div style="padding: 32px 28px; color: #1e293b;">
-          <p style="font-size: 16px; margin-top: 0;">Xin chào <strong>${fullName}</strong>,</p>
+          <p style="font-size: 16px; margin-top: 0;">Xin chào <strong>${safeName}</strong>,</p>
           <p style="font-size: 14px; line-height: 1.6; color: #475569;">
             Cảm ơn bạn đã lựa chọn Nha Khoa SmileCare. Để hoàn tất việc kích hoạt tài khoản bệnh nhân, vui lòng sử dụng mã OTP gồm 6 chữ số dưới đây:
           </p>
@@ -73,26 +129,96 @@ export class MailService {
     console.log(`[OTP CODE]  👉 Mã OTP: ${otp} (Thời hạn ${env.OTP_EXPIRES_MINUTES} phút)`);
     console.log(`======================================================\n`);
 
-    if (!this.transporter) {
-      console.log(`[MailService] Chưa cấu hình SMTP_USER / SMTP_PASS trong file .env. Đã in mã OTP ra console để test.`);
-      return true;
-    }
+    const result = await this.dispatchEmail(toEmail, subject, html, `Sử dụng mã OTP từ console: ${otp}`);
+    return result.mode === 'console' ? true : result.sent;
+  }
 
-    try {
-      await this.transporter.sendMail({
-        from: env.SMTP.FROM,
-        to: toEmail,
-        subject,
-        html,
-      });
-      console.log(`[MailService] Đã gửi email thành công tới ${toEmail}`);
-      return true;
-    } catch (error: any) {
-      console.error(`[MailService Error] Không thể gửi email qua SMTP:`, error.message);
-      // Vẫn in OTP ra console để người dùng không bị kẹt khi test local
-      console.log(`[MailService Fallback] Sử dụng mã OTP từ console: ${otp}`);
-      return false;
-    }
+  /**
+   * Gửi liên kết kích hoạt tài khoản cho Bác sĩ / Lễ tân / Quản trị viên qua Gmail
+   */
+  async sendStaffActivationEmail(params: {
+    toEmail: string;
+    fullName: string;
+    role: 'DENTIST' | 'RECEPTIONIST' | 'ADMIN';
+    employeeCode: string;
+    activationLink: string;
+    token: string;
+    expiresHours: number;
+  }): Promise<MailSendResult> {
+    const safeName = escapeHtml(params.fullName);
+    const safeCode = escapeHtml(params.employeeCode);
+    const safeRoleLabel = ROLE_DISPLAY_NAME[params.role] || params.role;
+    const safeLink = escapeHtml(params.activationLink);
+    const safeToken = escapeHtml(params.token);
+    const subject = `[SmileCare] Kích hoạt tài khoản ${safeRoleLabel} (${safeCode})`;
+
+    const html = `
+      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+        <div style="background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%); padding: 28px 24px; text-align: center; color: #ffffff;">
+          <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">🦷 Nha Khoa SmileCare</h1>
+          <p style="margin: 6px 0 0 0; font-size: 14px; opacity: 0.92;">Lời mời kích hoạt tài khoản nhân sự nội bộ</p>
+        </div>
+
+        <div style="padding: 32px 28px; color: #1e293b;">
+          <p style="font-size: 16px; margin-top: 0;">Xin chào <strong>${safeName}</strong>,</p>
+          <p style="font-size: 14px; line-height: 1.6; color: #475569;">
+            Quản trị viên hệ thống Nha Khoa SmileCare đã cấp cho bạn tài khoản truy cập cổng nghiệp vụ với thông tin sau:
+          </p>
+
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px; margin: 18px 0; font-size: 14px;">
+            <div style="margin-bottom: 6px;"><strong>Vai trò:</strong> ${safeRoleLabel}</div>
+            <div style="margin-bottom: 6px;"><strong>Mã nhân viên:</strong> ${safeCode}</div>
+            <div><strong>Email đăng nhập:</strong> ${escapeHtml(params.toEmail)}</div>
+          </div>
+
+          <p style="font-size: 14px; line-height: 1.6; color: #475569;">
+            Vui lòng nhấn vào nút bên dưới để kích hoạt tài khoản và tự thiết lập mật khẩu đăng nhập:
+          </p>
+
+          <div style="margin: 26px 0; text-align: center;">
+            <a
+              href="${safeLink}"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="display: inline-block; background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%); color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; padding: 14px 28px; border-radius: 10px;"
+            >
+              Kích Hoạt Tài Khoản Ngay
+            </a>
+            <p style="margin: 10px 0 0 0; font-size: 12px; color: #64748b;">
+              ⏱️ Liên kết có hiệu lực trong vòng <strong>${params.expiresHours} giờ</strong>.
+            </p>
+          </div>
+
+          <div style="background-color: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 12px 14px; margin-bottom: 18px; font-size: 12px; color: #0f766e;">
+            <div style="font-weight: 700; margin-bottom: 4px;">Nếu nút trên không hoạt động, hãy sao chép liên kết sau vào trình duyệt:</div>
+            <div style="word-break: break-all; color: #0369a1;">${safeLink}</div>
+            <div style="margin-top: 8px; font-weight: 700;">Hoặc nhập mã kích hoạt thủ công:</div>
+            <div style="word-break: break-all; font-family: monospace; color: #0f172a;">${safeToken}</div>
+          </div>
+
+          <div style="background-color: #fff7ed; border-left: 4px solid #f97316; padding: 12px 16px; border-radius: 4px; font-size: 13px; color: #9a3412;">
+            ⚠️ <strong>Bảo mật:</strong> Không chuyển tiếp email hoặc chia sẻ liên kết kích hoạt này cho người khác.
+          </div>
+        </div>
+
+        <div style="background-color: #f8fafc; padding: 18px 24px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #94a3b8;">
+          <p style="margin: 0 0 4px 0;">Hotline hỗ trợ nội bộ: <strong>1900 6868</strong> • Email: hotro@smilecare.vn</p>
+          <p style="margin: 0;">Hệ thống Nha Khoa Kỹ Thuật Số SmileCare • 123 Nguyễn Huệ, Q.1, TP.HCM</p>
+        </div>
+      </div>
+    `;
+
+    console.log(`\n======================================================`);
+    console.log(`[STAFF ACTIVATION EMAIL] 📩 Gửi link kích hoạt tới: ${params.toEmail}`);
+    console.log(`[ACTIVATION LINK] 🔗 ${params.activationLink} (Hiệu lực ${params.expiresHours} giờ)`);
+    console.log(`======================================================\n`);
+
+    return this.dispatchEmail(
+      params.toEmail,
+      subject,
+      html,
+      `Sử dụng liên kết kích hoạt từ console: ${params.activationLink}`
+    );
   }
 }
 
