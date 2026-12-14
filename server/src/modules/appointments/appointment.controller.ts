@@ -66,10 +66,19 @@ export class AppointmentController {
       }
 
       const id = parseInt(req.params.id, 10);
+      if (isNaN(id) || id <= 0) {
+        return sendError(res, 'ID lịch hẹn không hợp lệ', 400);
+      }
+
       const appointment = await appointmentService.getAppointmentById(id, req.user);
       return sendSuccess(res, appointment, 'Lấy chi tiết lịch hẹn thành công');
     } catch (error: any) {
-      return sendError(res, error.message || 'Lỗi khi lấy chi tiết lịch hẹn', 400);
+      const statusCode = error.message?.includes('không có quyền')
+        ? 403
+        : error.message?.includes('không tồn tại')
+        ? 404
+        : 400;
+      return sendError(res, error.message || 'Lỗi khi lấy chi tiết lịch hẹn', statusCode);
     }
   }
 
@@ -81,11 +90,19 @@ export class AppointmentController {
       }
 
       const id = parseInt(req.params.id, 10);
+      if (isNaN(id) || id <= 0) {
+        return sendError(res, 'ID lịch hẹn không hợp lệ', 400);
+      }
+
       const { status, reason } = req.body;
       const result = await appointmentService.updateStatus(id, status, req.user, reason);
       return sendSuccess(res, result, result.message);
     } catch (error: any) {
-      const statusCode = error.message?.includes('không tồn tại') ? 404 : 400;
+      const statusCode = error.message?.includes('không có quyền')
+        ? 403
+        : error.message?.includes('không tồn tại')
+        ? 404
+        : 400;
       return sendError(res, error.message || 'Lỗi khi cập nhật trạng thái lịch hẹn', statusCode);
     }
   }
@@ -98,10 +115,19 @@ export class AppointmentController {
       }
 
       const id = parseInt(req.params.id, 10);
+      if (isNaN(id) || id <= 0) {
+        return sendError(res, 'ID lịch hẹn không hợp lệ', 400);
+      }
+
       const result = await appointmentService.reschedule(id, req.user, req.body);
       return sendSuccess(res, result, result.message);
     } catch (error: any) {
-      return sendError(res, error.message || 'Lỗi khi dời lịch hẹn', 400);
+      const statusCode = error.message?.includes('không có quyền')
+        ? 403
+        : error.message?.includes('không tồn tại')
+        ? 404
+        : 400;
+      return sendError(res, error.message || 'Lỗi khi dời lịch hẹn', statusCode);
     }
   }
 }

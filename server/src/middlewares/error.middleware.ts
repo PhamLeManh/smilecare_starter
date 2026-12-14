@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { env } from '../config/env';
 import { sendError } from '../shared/response';
 
 export const errorHandler = (
@@ -12,5 +13,5 @@ export const errorHandler = (
   const statusCode = err.statusCode || 500;
   const message = err.message || 'Lỗi máy chủ nội bộ';
 
-  return sendError(res, message, statusCode, process.env.NODE_ENV === 'development' ? err.stack : undefined);
+  return sendError(res, message, statusCode, env.NODE_ENV === 'development' ? err.stack : undefined);
 };

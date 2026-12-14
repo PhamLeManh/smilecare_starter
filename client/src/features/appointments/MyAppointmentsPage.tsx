@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { apiRequest } from '../../services/api';
+import { UserAvatar } from '../../components/UserAvatar';
 import { Calendar, Clock, User, CheckCircle2, XCircle, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export const MyAppointmentsPage: React.FC = () => {
@@ -142,7 +143,10 @@ export const MyAppointmentsPage: React.FC = () => {
               </div>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.8rem' }}>Bác sĩ khám:</span>
-                <strong style={{ color: '#0f172a' }}>{apt.dentist_name}</strong>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
+                  <UserAvatar name={apt.dentist_name} src={apt.dentist_avatar_url} size={28} fontSize="0.72rem" />
+                  <strong style={{ color: '#0f172a' }}>{apt.dentist_name}</strong>
+                </div>
               </div>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.8rem' }}>Ngày khám:</span>

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { Sparkles, Lock, Mail, ArrowRight, CheckCircle2, ShieldAlert } from 'lucide-react';
-import { UserRole } from '../../types/auth';
+import { Sparkles, Lock, Mail, ArrowRight, ShieldAlert } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -10,16 +9,10 @@ export const LoginPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') || '/';
 
-  const [identifier, setIdentifier] = useState('admin@smilecare.vn');
-  const [password, setPassword] = useState('123456');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const fillAdminAccount = () => {
-    setIdentifier('admin@smilecare.vn');
-    setPassword('123456');
-    setError(null);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,38 +83,6 @@ export const LoginPage: React.FC = () => {
             <span>{error}</span>
           </div>
         )}
-
-        {/* Quick Admin Helper Card */}
-        <div
-          style={{
-            background: '#f0fdfa',
-            border: '1px solid #ccfbf1',
-            borderRadius: '8px',
-            padding: '0.85rem 1rem',
-            marginBottom: '1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.5rem',
-          }}
-        >
-          <div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f766e' }}>
-              🛡️ Tài khoản Quản Trị Viên (Admin):
-            </div>
-            <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.2rem' }}>
-              <strong>admin@smilecare.vn</strong> • Mật khẩu: <strong>123456</strong>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={fillAdminAccount}
-            className="btn btn-secondary"
-            style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem', background: '#ffffff', color: '#0d9488', border: '1px solid #0d9488', whiteSpace: 'nowrap' }}
-          >
-            Điền nhanh
-          </button>
-        </div>
 
         {/* Regular Login Form */}
         <form onSubmit={handleSubmit}>

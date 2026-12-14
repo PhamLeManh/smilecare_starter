@@ -14,11 +14,11 @@ router.get('/my', authenticateJWT, authorizeRoles('PATIENT'), (req, res) =>
   invoiceController.getMyInvoices(req, res)
 );
 
-// ─── DANH SÁCH & CHI TIẾT (Lễ tân, Admin) ───────────────────────────────────
-router.get('/', authenticateJWT, authorizeRoles('RECEPTIONIST', 'ADMIN', 'DENTIST'), (req, res) =>
+// ─── DANH SÁCH & CHI TIẾT (Lễ tân, Admin; Bệnh nhân xem chi tiết hóa đơn của mình) ───
+router.get('/', authenticateJWT, authorizeRoles('RECEPTIONIST', 'ADMIN'), (req, res) =>
   invoiceController.listInvoices(req, res)
 );
-router.get('/:id', authenticateJWT, authorizeRoles('RECEPTIONIST', 'ADMIN', 'DENTIST', 'PATIENT'), (req, res) =>
+router.get('/:id', authenticateJWT, authorizeRoles('RECEPTIONIST', 'ADMIN', 'PATIENT'), (req, res) =>
   invoiceController.getInvoiceById(req, res)
 );
 

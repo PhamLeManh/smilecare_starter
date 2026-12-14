@@ -1,4 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
+import { RowDataPacket } from 'mysql2/promise';
+import { pool } from '../../database/db';
 import { queueService } from './queue.service';
 import { sendSuccess, sendError } from '../../shared/response';
 
@@ -20,8 +22,21 @@ export class QueueController {
   // GET /api/queue/today
   async getTodayQueue(req: Request, res: Response, next: NextFunction): Promise<any> {
     try {
+      let dentistId = req.query.dentistId ? parseInt(req.query.dentistId as string, 10) : undefined;
+
+      // Nếu là Bác sĩ đăng nhập, tự động lọc theo hàng chờ của chính bác sĩ đó
+      if (!dentistId && req.user?.role === 'DENTIST') {
+        const [rows] = await pool.execute<RowDataPacket[]>(
+          'SELECT id FROM dentists WHERE user_id = ? LIMIT 1',
+          [req.user.id]
+        );
+        if (rows.length > 0) {
+          dentistId = rows[0].id;
+        }
+      }
+
       const filters = {
-        dentistId: req.query.dentistId ? parseInt(req.query.dentistId as string, 10) : undefined,
+        dentistId,
         status: req.query.status as string,
       };
 

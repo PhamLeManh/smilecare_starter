@@ -2,6 +2,8 @@ import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import fs from 'fs';
+import path from 'path';
 import { env } from './config/env';
 import { errorHandler } from './middlewares/error.middleware';
 
@@ -13,12 +15,21 @@ import patientRoutes from './modules/patients/patient.routes';
 import serviceRoutes from './modules/services/service.routes';
 import dentistRoutes from './modules/dentists/dentist.routes';
 import encounterRoutes from './modules/encounters/encounter.routes';
+import odontogramRoutes from './modules/odontograms/odontogram.routes';
+import treatmentPlanRoutes from './modules/treatments/treatment-plan.routes';
 import invoiceRoutes from './modules/invoices/invoice.routes';
 
 const app: Application = express();
 
+const uploadsDir = path.resolve(__dirname, '../uploads');
+fs.mkdirSync(path.join(uploadsDir, 'avatars'), { recursive: true });
+
 // ─── Security & Core Middlewares ──────────────────────────────────────────────
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 app.use(
   cors({
     origin: [env.FRONTEND_URL, 'http://localhost:5173', 'http://localhost:3000'],
@@ -27,6 +38,9 @@ app.use(
 );
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+app.use('/api/uploads', express.static(uploadsDir));
+app.use('/uploads', express.static(uploadsDir));
 
 if (env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
@@ -52,6 +66,8 @@ app.use('/api/patients', patientRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/dentists', dentistRoutes);
 app.use('/api/encounters', encounterRoutes);
+app.use('/api/odontograms', odontogramRoutes);
+app.use('/api/treatment-plans', treatmentPlanRoutes);
 app.use('/api/invoices', invoiceRoutes);
 
 // ─── Catch-all 404 Handler ────────────────────────────────────────────────────

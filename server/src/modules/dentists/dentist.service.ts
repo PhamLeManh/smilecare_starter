@@ -20,6 +20,9 @@ export class DentistService {
     if (params.isActive !== undefined) {
       where += ' AND d.is_active = ?';
       args.push(params.isActive ? 1 : 0);
+      if (params.isActive) {
+        where += " AND u.status = 'ACTIVE'";
+      }
     }
     if (params.specialty) {
       where += ' AND d.specialty LIKE ?';
@@ -39,7 +42,7 @@ export class DentistService {
 
     const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT d.id, d.employee_code, d.specialty, d.license_number, d.experience_years,
-              d.bio, d.consultation_fee, d.is_active, d.created_at,
+              d.bio, d.consultation_fee, d.room_number, d.is_active, d.created_at,
               u.full_name, u.email, u.phone, u.avatar_url,
               (SELECT COUNT(*) FROM appointments a 
                WHERE a.dentist_id = d.id AND a.status IN ('COMPLETED', 'CHECKED_IN')) as completed_appointments

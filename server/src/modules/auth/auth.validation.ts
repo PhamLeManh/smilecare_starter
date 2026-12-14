@@ -73,3 +73,40 @@ export const updateAccountStatusSchema = z.object({
 export const resetPatientPasswordSchema = z.object({
   password: z.string().min(6, 'Mật khẩu mới phải từ 6 ký tự trở lên'),
 });
+
+export const updateMyProfileSchema = z.object({
+  fullName: z.string().trim().min(2, 'Họ và tên tối thiểu 2 ký tự').max(150),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng (9-11 số)')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  email: z.string().trim().email('Địa chỉ Gmail / Email không đúng định dạng'),
+  dob: z.string().optional().nullable().or(z.literal('')),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional(),
+  address: z.string().max(255).optional().nullable().or(z.literal('')),
+  avatarUrl: z
+    .string()
+    .trim()
+    .max(255, 'Đường dẫn ảnh đại diện tối đa 255 ký tự')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  department: z.string().trim().max(100).optional().nullable().or(z.literal('')),
+  specialty: z.string().trim().max(150).optional().nullable().or(z.literal('')),
+  licenseNumber: z.string().trim().max(50).optional().nullable().or(z.literal('')),
+  experienceYears: z.coerce.number().int().min(0).max(80).optional().nullable(),
+  roomNumber: z.string().trim().max(20).optional().nullable().or(z.literal('')),
+  bio: z.string().trim().max(2000).optional().nullable().or(z.literal('')),
+});
+
+export const uploadAvatarSchema = z.object({
+  imageBase64: z.string().min(20, 'Dữ liệu ảnh không hợp lệ'),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
+  newPassword: z.string().min(6, 'Mật khẩu mới phải từ 6 ký tự trở lên'),
+});

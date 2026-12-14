@@ -14,6 +14,9 @@ import {
   updatePatientAccountSchema,
   updateAccountStatusSchema,
   resetPatientPasswordSchema,
+  updateMyProfileSchema,
+  uploadAvatarSchema,
+  changePasswordSchema,
 } from './auth.validation';
 
 const router = Router();
@@ -75,6 +78,30 @@ router.get(
   '/me',
   authenticateJWT,
   authController.getMe
+);
+
+// 5.1 Cập nhật thông tin cá nhân (/me)
+router.put(
+  '/me',
+  authenticateJWT,
+  validateRequest(updateMyProfileSchema),
+  authController.updateMe
+);
+
+// 5.2 Tải lên ảnh đại diện (/me/avatar)
+router.post(
+  '/me/avatar',
+  authenticateJWT,
+  validateRequest(uploadAvatarSchema),
+  authController.uploadMyAvatar
+);
+
+// 5.3 Đổi mật khẩu tài khoản hiện tại
+router.patch(
+  '/change-password',
+  authenticateJWT,
+  validateRequest(changePasswordSchema),
+  authController.changePassword
 );
 
 // 6. Lấy danh sách tất cả nhân sự (Chỉ ADMIN)

@@ -228,6 +228,40 @@ export class AuthController {
       return sendError(res, error.message || 'Lỗi khi xóa tài khoản bệnh nhân', 400);
     }
   }
+
+  // PUT /api/auth/me (Protected)
+  async updateMe(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      if (!req.user) return sendError(res, 'Chưa đăng nhập', 401);
+      const profile = await authService.updateMyProfile(req.user.id, req.body);
+      return sendSuccess(res, profile, 'Cập nhật thông tin cá nhân thành công');
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi cập nhật thông tin cá nhân', 400);
+    }
+  }
+
+  // POST /api/auth/me/avatar (Protected)
+  async uploadMyAvatar(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      if (!req.user) return sendError(res, 'Chưa đăng nhập', 401);
+      const profile = await authService.uploadMyAvatar(req.user.id, req.body.imageBase64);
+      return sendSuccess(res, profile, 'Cập nhật ảnh đại diện thành công');
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi tải lên ảnh đại diện', 400);
+    }
+  }
+
+  // PATCH /api/auth/change-password (Protected)
+  async changePassword(req: Request, res: Response, next: NextFunction): Promise<any> {
+    try {
+      if (!req.user) return sendError(res, 'Chưa đăng nhập', 401);
+      const { currentPassword, newPassword } = req.body;
+      const result = await authService.changePassword(req.user.id, currentPassword, newPassword);
+      return sendSuccess(res, result, 'Đổi mật khẩu thành công');
+    } catch (error: any) {
+      return sendError(res, error.message || 'Lỗi khi đổi mật khẩu', 400);
+    }
+  }
 }
 
 export const authController = new AuthController();

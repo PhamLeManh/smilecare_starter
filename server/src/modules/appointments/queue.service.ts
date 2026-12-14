@@ -20,14 +20,16 @@ export class QueueService {
 
       let patientId = data.patientId;
       let dentistId = data.dentistId;
+      let roomNumber = data.roomNumber;
       let appointmentCode: string | undefined = undefined;
 
       // a. Nếu check-in từ lịch hẹn đã đặt trước
       if (data.appointmentId) {
         const [aptRows] = await connection.execute<RowDataPacket[]>(
-          `SELECT id, appointment_code, patient_id, dentist_id, appointment_date, status
-           FROM appointments
-           WHERE id = ? FOR UPDATE`,
+          `SELECT a.id, a.appointment_code, a.patient_id, a.dentist_id, a.appointment_date, a.status, d.room_number as dentist_room
+           FROM appointments a
+           LEFT JOIN dentists d ON a.dentist_id = d.id
+           WHERE a.id = ? FOR UPDATE`,
           [data.appointmentId]
         );
 
@@ -49,6 +51,7 @@ export class QueueService {
 
         patientId = apt.patient_id;
         dentistId = apt.dentist_id;
+        roomNumber = roomNumber || apt.dentist_room || undefined;
         appointmentCode = apt.appointment_code;
 
         // Cập nhật trạng thái lịch hẹn thành CHECKED_IN
@@ -95,7 +98,7 @@ export class QueueService {
           patientId,
           dentistId || null,
           nextQueueNumber,
-          data.roomNumber || null,
+          roomNumber || null,
         ]
       );
 
@@ -111,7 +114,7 @@ export class QueueService {
         appointmentId: data.appointmentId,
         appointmentCode,
         dentistId,
-        roomNumber: data.roomNumber,
+        roomNumber,
         status: 'WAITING',
         checkInTime: new Date().toISOString(),
         message: `Tiếp nhận bệnh nhân thành công! Số thứ tự khám: #${nextQueueNumber}`,
@@ -132,11 +135,14 @@ export class QueueService {
         q.check_in_time, q.called_time, q.service_start_time, q.completed_time,
         TIMESTAMPDIFF(MINUTE, q.check_in_time, NOW()) as waiting_minutes,
         p.id as patient_id, p.patient_code, p.full_name as patient_name, p.phone as patient_phone,
+        up.avatar_url as patient_avatar_url,
         a.id as appointment_id, a.appointment_code, a.start_time as appointment_time,
         d.id as dentist_id, d.employee_code as dentist_code, ud.full_name as dentist_name,
+        ud.avatar_url as dentist_avatar_url,
         s.name as service_name
       FROM queue_entries q
       JOIN patients p ON q.patient_id = p.id
+      LEFT JOIN users up ON p.user_id = up.id
       LEFT JOIN appointments a ON q.appointment_id = a.id
       LEFT JOIN services s ON a.service_id = s.id
       LEFT JOIN dentists d ON q.dentist_id = d.id

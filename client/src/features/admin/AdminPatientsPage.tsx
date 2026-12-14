@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiRequest } from '../../services/api';
+import { UserAvatar } from '../../components/UserAvatar';
 import {
   UserPlus,
   Search,
@@ -20,6 +21,7 @@ interface PatientAccountItem {
   email: string | null;
   phone: string | null;
   full_name: string;
+  avatar_url?: string | null;
   status: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED';
   email_verified_at: string | null;
   last_login_at: string | null;
@@ -412,10 +414,15 @@ export const AdminPatientsPage: React.FC = () => {
                     {item.patient_code || `USER-${item.id}`}
                   </td>
                   <td style={{ padding: '0.9rem' }}>
-                    <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.full_name}</div>
-                    <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                      {item.gender ? GENDER_LABEL[item.gender] || item.gender : '—'}
-                      {item.dob ? ` • ${item.dob.slice(0, 10)}` : ''}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <UserAvatar name={item.full_name} src={item.avatar_url} size={34} fontSize="0.8rem" />
+                      <div>
+                        <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.full_name}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                          {item.gender ? GENDER_LABEL[item.gender] || item.gender : '—'}
+                          {item.dob ? ` • ${item.dob.slice(0, 10)}` : ''}
+                        </div>
+                      </div>
                     </div>
                   </td>
                   <td style={{ padding: '0.9rem', fontSize: '0.85rem' }}>

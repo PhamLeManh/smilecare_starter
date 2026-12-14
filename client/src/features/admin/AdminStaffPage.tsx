@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import { UserAvatar } from '../../components/UserAvatar';
 import {
   UserPlus, CheckCircle2, Copy, Pencil, Trash2, Lock, Unlock, X, Save, AlertTriangle, Mail,
 } from 'lucide-react';
@@ -9,6 +10,7 @@ import { UserRole } from '../../types/auth';
 interface StaffItem {
   id: number;
   full_name: string;
+  avatar_url?: string | null;
   role_code: UserRole;
   role_name: string;
   employee_code: string;
@@ -289,7 +291,10 @@ export const AdminStaffPage: React.FC = () => {
                     {item.employee_code || '—'}
                   </td>
                   <td style={{ padding: '1rem', fontWeight: 700, color: '#0f172a' }}>
-                    {item.full_name}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <UserAvatar name={item.full_name} src={item.avatar_url} size={34} fontSize="0.8rem" />
+                      <span>{item.full_name}</span>
+                    </div>
                   </td>
                   <td style={{ padding: '1rem' }}>
                     <span className={ROLE_BADGE[item.role_code] || 'badge'}>

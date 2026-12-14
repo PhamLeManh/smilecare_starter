@@ -74,14 +74,15 @@ export const PublicLayout: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '0.75rem',
           }}
         >
           {/* Brand Logo */}
-          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
             <div
               style={{
-                width: '40px',
-                height: '40px',
+                width: '38px',
+                height: '38px',
                 borderRadius: '10px',
                 background: 'linear-gradient(135deg, #0d9488 0%, #0284c7 100%)',
                 display: 'flex',
@@ -91,100 +92,108 @@ export const PublicLayout: React.FC = () => {
                 boxShadow: '0 4px 10px rgba(13, 148, 136, 0.3)',
               }}
             >
-              <Sparkles size={22} />
+              <Sparkles size={20} />
             </div>
-            <div>
-              <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+            <div style={{ whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
                 Smile<span style={{ color: '#0d9488' }}>Care</span>
               </span>
-              <span style={{ display: 'block', fontSize: '0.7rem', color: '#64748b', fontWeight: 600, letterSpacing: '0.08em' }}>
+              <span style={{ display: 'block', fontSize: '0.68rem', color: '#64748b', fontWeight: 600, letterSpacing: '0.08em' }}>
                 DENTAL CLINIC
               </span>
             </div>
           </Link>
 
           {/* Navigation Menu */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Link
-              to="/"
-              style={{
-                padding: '0.5rem 0.85rem',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                color: location.pathname === '/' ? '#0d9488' : '#334155',
-                borderRadius: '6px',
-              }}
-            >
-              Trang Chủ
-            </Link>
-            <Link
-              to="/services"
-              style={{
-                padding: '0.5rem 0.85rem',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                color: location.pathname.startsWith('/services') ? '#0d9488' : '#334155',
-                borderRadius: '6px',
-              }}
-            >
-              Dịch Vụ & Bảng Giá
-            </Link>
-            <Link
-              to="/dentists"
-              style={{
-                padding: '0.5rem 0.85rem',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                color: location.pathname.startsWith('/dentists') ? '#0d9488' : '#334155',
-                borderRadius: '6px',
-              }}
-            >
-              Đội Ngũ Bác Sĩ
-            </Link>
-
-            {isAuthenticated && user?.role === 'PATIENT' && (
-              <>
-                <Link
-                  to="/my-appointments"
-                  style={{
-                    padding: '0.5rem 0.85rem',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    color: location.pathname.startsWith('/my-appointments') ? '#0d9488' : '#334155',
-                    borderRadius: '6px',
-                  }}
-                >
-                  Lịch Hẹn Của Tôi
-                </Link>
-                <Link
-                  to="/my-records"
-                  style={{
-                    padding: '0.5rem 0.85rem',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    color: location.pathname.startsWith('/my-records') ? '#0d9488' : '#334155',
-                    borderRadius: '6px',
-                  }}
-                >
-                  Hồ Sơ Y Tế
-                </Link>
-              </>
-            )}
+          <nav style={{ display: 'flex', alignItems: 'center', gap: '0.15rem', flexWrap: 'nowrap' }}>
+            {[
+              { to: '/', label: 'Trang Chủ', active: location.pathname === '/' },
+              { to: '/services', label: 'Dịch Vụ & Bảng Giá', active: location.pathname.startsWith('/services') },
+              { to: '/dentists', label: 'Đội Ngũ Bác Sĩ', active: location.pathname.startsWith('/dentists') },
+              ...(isAuthenticated && user?.role === 'PATIENT'
+                ? [
+                    { to: '/my-appointments', label: 'Lịch Hẹn Của Tôi', active: location.pathname.startsWith('/my-appointments') },
+                    { to: '/my-records', label: 'Hồ Sơ Y Tế', active: location.pathname.startsWith('/my-records') },
+                    { to: '/profile', label: 'Trang Cá Nhân', active: location.pathname.startsWith('/profile') },
+                  ]
+                : []),
+            ].map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                style={{
+                  padding: '0.45rem 0.6rem',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  color: item.active ? '#0d9488' : '#334155',
+                  borderRadius: '6px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {item.label}
+              </Link>
+            ))}
           </nav>
 
           {/* Right Action Section */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
             {isAuthenticated ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 {user?.role !== 'PATIENT' ? (
-                  <Link to={getPortalLink()} className="btn btn-primary" style={{ padding: '0.5rem 1rem' }}>
+                  <Link to={getPortalLink()} className="btn btn-primary" style={{ padding: '0.5rem 0.95rem', whiteSpace: 'nowrap' }}>
                     <LayoutDashboard size={16} /> Cổng {user?.roleName || user?.role}
                   </Link>
                 ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f8fafc', padding: '0.35rem 0.75rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <User size={15} color="#0d9488" />
-                    <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0f172a' }}>{user.fullName}</span>
-                  </div>
+                  <Link
+                    to="/profile"
+                    title="Trang cá nhân"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.45rem',
+                      background: location.pathname.startsWith('/profile') ? '#f0fdfa' : '#f8fafc',
+                      padding: '0.3rem 0.7rem 0.3rem 0.35rem',
+                      borderRadius: '9999px',
+                      border: `1px solid ${location.pathname.startsWith('/profile') ? '#5eead4' : '#e2e8f0'}`,
+                      maxWidth: '165px',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {user.avatarUrl ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt={user.fullName}
+                        style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: '26px',
+                          height: '26px',
+                          borderRadius: '50%',
+                          background: '#ccfbf1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <User size={14} color="#0d9488" />
+                      </div>
+                    )}
+                    <span
+                      style={{
+                        fontSize: '0.83rem',
+                        fontWeight: 600,
+                        color: '#0f172a',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {user.fullName}
+                    </span>
+                  </Link>
                 )}
                 <button
                   onClick={logout}
@@ -193,11 +202,12 @@ export const PublicLayout: React.FC = () => {
                     background: '#f1f5f9',
                     border: '1px solid #cbd5e1',
                     borderRadius: '8px',
-                    padding: '0.5rem',
+                    padding: '0.48rem',
                     display: 'flex',
                     alignItems: 'center',
                     cursor: 'pointer',
                     color: '#64748b',
+                    flexShrink: 0,
                   }}
                 >
                   <LogOut size={16} />
@@ -205,17 +215,17 @@ export const PublicLayout: React.FC = () => {
               </div>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Link to="/login" className="btn btn-secondary" style={{ padding: '0.5rem 0.9rem' }}>
+                <Link to="/login" className="btn btn-secondary" style={{ padding: '0.5rem 0.9rem', whiteSpace: 'nowrap' }}>
                   Đăng Nhập
                 </Link>
-                <Link to="/register" className="btn btn-outline" style={{ padding: '0.5rem 0.9rem' }}>
+                <Link to="/register" className="btn btn-outline" style={{ padding: '0.5rem 0.9rem', whiteSpace: 'nowrap' }}>
                   Đăng Ký
                 </Link>
               </div>
             )}
 
-            <Link to="/booking" className="btn btn-primary" style={{ padding: '0.55rem 1.15rem' }}>
-              <Calendar size={16} /> Đặt Lịch Khám
+            <Link to="/booking" className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.86rem', whiteSpace: 'nowrap' }}>
+              <Calendar size={15} /> Đặt Lịch Khám
             </Link>
           </div>
         </div>

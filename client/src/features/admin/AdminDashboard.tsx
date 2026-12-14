@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, Users, DollarSign, Calendar, TrendingUp, ShieldCheck, ArrowRight, UserPlus, UserX } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { UserAvatar } from '../../components/UserAvatar';
 
 export const AdminDashboard: React.FC = () => {
   const [staffList, setStaffList] = useState<any[]>([]);
@@ -103,14 +104,17 @@ export const AdminDashboard: React.FC = () => {
               </div>
             ) : (
               dentistStaff.map((d, idx) => (
-                <div key={idx} style={{ paddingBottom: '0.75rem', borderBottom: idx < dentistStaff.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                    <strong style={{ color: '#0f172a', fontSize: '0.925rem' }}>{d.full_name} ({d.employee_code || '—'})</strong>
-                    <span className="badge badge-info">{d.status === 'ACTIVE' ? 'Hoạt động' : 'Chờ kích hoạt'}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#64748b' }}>
-                    <span>{d.specialty || 'Nha khoa tổng quát'}</span>
-                    <span>{d.email}</span>
+                <div key={idx} style={{ paddingBottom: '0.75rem', borderBottom: idx < dentistStaff.length - 1 ? '1px solid #f1f5f9' : 'none', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <UserAvatar name={d.full_name} src={d.avatar_url} size={38} fontSize="0.85rem" />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+                      <strong style={{ color: '#0f172a', fontSize: '0.925rem' }}>{d.full_name} ({d.employee_code || '—'})</strong>
+                      <span className="badge badge-info">{d.status === 'ACTIVE' ? 'Hoạt động' : 'Chờ kích hoạt'}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#64748b' }}>
+                      <span>{d.specialty || 'Nha khoa tổng quát'}</span>
+                      <span>{d.email}</span>
+                    </div>
                   </div>
                 </div>
               ))

@@ -1,10 +1,14 @@
 import app from './app';
 import { env } from './config/env';
-import { testDbConnection } from './database/db';
+import { testDbConnection, ensureFullWeekDentistSchedules, ensureClinicalTables } from './database/db';
 
 async function startServer() {
   // Kiểm tra kết nối cơ sở dữ liệu
-  await testDbConnection();
+  const dbConnected = await testDbConnection();
+  if (dbConnected) {
+    await ensureFullWeekDentistSchedules();
+    await ensureClinicalTables();
+  }
 
   const server = app.listen(env.PORT, () => {
     console.log(`====================================================`);

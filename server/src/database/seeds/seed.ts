@@ -191,8 +191,8 @@ export async function runSeeds() {
         dentistId = curDentistId;
       }
 
-      // Lịch làm việc cho từng bác sĩ (Thứ 2 đến Thứ 7, 08:00 - 17:30)
-      for (let day = 1; day <= 6; day++) {
+      // Lịch làm việc cho từng bác sĩ (Thứ 2 đến Chủ Nhật, 08:00 - 17:30)
+      for (let day = 0; day <= 6; day++) {
         const [existingSched] = await connection.execute<any[]>(
           'SELECT id FROM dentist_schedules WHERE dentist_id = ? AND day_of_week = ?',
           [curDentistId, day]
@@ -280,21 +280,18 @@ export async function runSeeds() {
       );
     }
 
-    // Đảm bảo token kích hoạt mẫu tồn tại
+    // Tạo token kích hoạt ngẫu nhiên (không dùng token demo cố định) nếu tài khoản chưa có token
     const [existingTokens] = await connection.execute<any[]>(
-      'SELECT id FROM user_tokens WHERE token = ? LIMIT 1',
-      ['DEMO-ACTIVATE-TOKEN-2026']
+      `SELECT id FROM user_tokens WHERE user_id = ? AND type = 'ACTIVATION' AND used_at IS NULL LIMIT 1`,
+      [pendingDocUserId]
     );
-    if (existingTokens.length === 0) {
+    if (existingTokens.length === 0 && pendingDocUsers[0]?.status !== 'ACTIVE') {
+      const crypto = await import('crypto');
+      const randomToken = crypto.randomBytes(32).toString('hex');
       await connection.execute(
         `INSERT INTO user_tokens (user_id, token, type, expires_at)
-         VALUES (?, 'DEMO-ACTIVATE-TOKEN-2026', 'ACTIVATION', DATE_ADD(NOW(), INTERVAL 365 DAY))`,
-        [pendingDocUserId]
-      );
-    } else {
-      // Cho phép tái sử dụng token mẫu
-      await connection.execute(
-        `UPDATE user_tokens SET used_at = NULL, expires_at = DATE_ADD(NOW(), INTERVAL 365 DAY) WHERE token = 'DEMO-ACTIVATE-TOKEN-2026'`
+         VALUES (?, ?, 'ACTIVATION', DATE_ADD(NOW(), INTERVAL 48 HOUR))`,
+        [pendingDocUserId, randomToken]
       );
     }
 

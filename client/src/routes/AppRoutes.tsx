@@ -11,9 +11,11 @@ import { DentistsPage } from '../features/dentists/DentistsPage';
 import { BookingPage } from '../features/appointments/BookingPage';
 import { MyAppointmentsPage } from '../features/appointments/MyAppointmentsPage';
 import { MyRecordsPage } from '../features/patients/MyRecordsPage';
+import { PatientProfilePage } from '../features/patients/PatientProfilePage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { ActivatePage } from '../features/auth/ActivatePage';
+import { PortalProfilePage } from '../features/auth/PortalProfilePage';
 
 // Phân hệ B: Lễ Tân
 import { ReceptionDashboard } from '../features/appointments/ReceptionDashboard';
@@ -65,6 +67,14 @@ export const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute allowedRoles={['PATIENT']}>
+              <PatientProfilePage />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       {/* 2. PHÂN HỆ B: CỔNG LỄ TÂN (RECEPTIONIST PORTAL) */}
@@ -80,6 +90,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="queue" element={<ReceptionQueuePage />} />
         <Route path="schedule" element={<ReceptionSchedulePage />} />
         <Route path="patients" element={<ReceptionPatientsPage />} />
+        <Route path="profile" element={<PortalProfilePage />} />
       </Route>
 
       {/* 3. PHÂN HỆ C: CỔNG BÁC SĨ NHA KHOA (DENTIST PORTAL) */}
@@ -96,6 +107,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="odontogram" element={<DentistOdontogramPage />} />
         <Route path="encounters" element={<DentistEncountersPage />} />
         <Route path="treatment-plans" element={<DentistTreatmentPlansPage />} />
+        <Route path="profile" element={<PortalProfilePage />} />
       </Route>
 
       {/* 4. PHÂN HỆ D: CỔNG QUẢN TRỊ VIÊN (ADMIN PORTAL) */}
@@ -113,6 +125,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="services" element={<AdminServicesPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="audit-logs" element={<AdminAuditLogsPage />} />
+        <Route path="profile" element={<PortalProfilePage />} />
       </Route>
 
       {/* Catch-all 404 Route */}

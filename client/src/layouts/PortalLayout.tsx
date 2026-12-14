@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Settings,
   UserCheck,
+  User,
   Layers,
   HeartHandshake,
   BarChart3,
@@ -36,11 +37,13 @@ export const PortalLayout: React.FC = () => {
           title: 'CỔNG LỄ TÂN & TIẾP ĐÓN',
           tag: 'Phân hệ B',
           color: '#0284c7',
+          profilePath: '/reception/profile',
           navItems: [
             { to: '/reception', label: 'Tổng Quan Ca Trực', icon: <Layers size={18} /> },
             { to: '/reception/queue', label: 'Hàng Chờ Tiếp Đón', icon: <Clock size={18} /> },
             { to: '/reception/schedule', label: 'Lịch Khám Toàn Viện', icon: <Calendar size={18} /> },
             { to: '/reception/patients', label: 'Hồ Sơ & Đặt Tại Quầy', icon: <Users size={18} /> },
+            { to: '/reception/profile', label: 'Trang Cá Nhân', icon: <User size={18} /> },
           ],
         };
       case 'DENTIST':
@@ -48,11 +51,13 @@ export const PortalLayout: React.FC = () => {
           title: 'CỔNG BÁC SĨ NHA KHOA',
           tag: 'Phân hệ C',
           color: '#0d9488',
+          profilePath: '/dentist/profile',
           navItems: [
             { to: '/dentist', label: 'Lịch Khám Phân Công', icon: <Calendar size={18} /> },
             { to: '/dentist/encounters', label: 'Bệnh Án & Chẩn Đoán', icon: <FileText size={18} /> },
             { to: '/dentist/odontogram', label: 'Sơ Đồ Răng FDI (Odonto)', icon: <Activity size={18} /> },
             { to: '/dentist/treatment-plans', label: 'Phác Đồ Nhiều Buổi', icon: <HeartHandshake size={18} /> },
+            { to: '/dentist/profile', label: 'Trang Cá Nhân', icon: <User size={18} /> },
           ],
         };
       case 'ADMIN':
@@ -61,6 +66,7 @@ export const PortalLayout: React.FC = () => {
           title: 'CỔNG QUẢN TRỊ PHÒNG KHÁM',
           tag: 'Phân hệ D',
           color: '#6366f1',
+          profilePath: '/admin/profile',
           navItems: [
             { to: '/admin', label: 'Bảng Điều Khiển Tổng', icon: <BarChart3 size={18} /> },
             { to: '/admin/staff', label: 'Tài Khoản & Nhân Sự', icon: <UserCheck size={18} /> },
@@ -185,7 +191,19 @@ export const PortalLayout: React.FC = () => {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
             {/* User Profile Tag */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <Link
+              to={portal.profilePath}
+              title="Trang cá nhân"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.65rem',
+                padding: '0.35rem 0.75rem 0.35rem 0.45rem',
+                borderRadius: '9999px',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+              }}
+            >
               <div
                 style={{
                   width: '36px',
@@ -198,9 +216,19 @@ export const PortalLayout: React.FC = () => {
                   justifyContent: 'center',
                   fontWeight: 700,
                   fontSize: '0.85rem',
+                  overflow: 'hidden',
+                  flexShrink: 0,
                 }}
               >
-                {user?.fullName ? user.fullName.charAt(0) : 'U'}
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.fullName}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  user?.fullName ? user.fullName.charAt(0) : 'U'
+                )}
               </div>
               <div>
                 <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a' }}>
@@ -210,7 +238,7 @@ export const PortalLayout: React.FC = () => {
                   {user?.roleName || user?.role} {user?.dentist?.specialty ? `• ${user.dentist.specialty}` : ''}
                 </div>
               </div>
-            </div>
+            </Link>
           </div>
         </header>
 

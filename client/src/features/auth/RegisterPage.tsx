@@ -8,6 +8,7 @@ import {
   Mail,
   Lock,
   Calendar,
+  MapPin,
   ArrowRight,
   ShieldAlert,
   ShieldCheck,
@@ -59,7 +60,13 @@ export const RegisterPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await register(formData);
+      const res = await register({
+        ...formData,
+        fullName: formData.fullName.trim(),
+        phone: formData.phone.trim(),
+        email: formData.email.trim(),
+        address: formData.address.trim() || undefined,
+      });
       setSuccessMsg(res.message || 'Mã OTP đã được gửi về Gmail của bạn');
       setStep(2);
       setCountdown(60);
@@ -264,6 +271,22 @@ export const RegisterPage: React.FC = () => {
                   <option value="MALE">Nam</option>
                   <option value="OTHER">Khác</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Địa chỉ nhà</label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  style={{ paddingLeft: '2.5rem' }}
+                  placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP..."
+                  maxLength={255}
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                />
+                <MapPin size={16} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
               </div>
             </div>
 

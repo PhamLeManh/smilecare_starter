@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { pool } from '../../database/db';
 import { invoiceService } from './invoice.service';
 import { sendSuccess, sendError } from '../../shared/response';
 
@@ -39,7 +40,6 @@ export class InvoiceController {
   // GET /api/invoices/my — Bệnh nhân xem hóa đơn của mình
   async getMyInvoices(req: Request, res: Response): Promise<any> {
     try {
-      const { pool } = await import('../../database/db');
       const [patientRows] = await pool.execute<any[]>(
         'SELECT id FROM patients WHERE user_id = ? LIMIT 1',
         [req.user!.id]
@@ -49,8 +49,8 @@ export class InvoiceController {
       const { page, limit } = req.query;
       const result = await invoiceService.listInvoices({
         patientId: patientRows[0].id,
-        page: page ? parseInt(page as string) : undefined,
-        limit: limit ? parseInt(limit as string) : undefined,
+        page: page ? parseInt(page as string, 10) : undefined,
+        limit: limit ? parseInt(limit as string, 10) : undefined,
       });
       return sendSuccess(res, result, 'Lấy danh sách hóa đơn thành công');
     } catch (err: any) {
@@ -58,10 +58,26 @@ export class InvoiceController {
     }
   }
 
-  // GET /api/invoices/:id — Chi tiết hóa đơn
+  // GET /api/invoices/:id — Chi tiết hóa đơn (kiểm tra quyền sở hữu đối với bệnh nhân)
   async getInvoiceById(req: Request, res: Response): Promise<any> {
     try {
-      const result = await invoiceService.getInvoiceById(parseInt(req.params.id));
+      const invoiceId = parseInt(req.params.id, 10);
+      if (isNaN(invoiceId) || invoiceId <= 0) {
+        return sendError(res, 'ID hóa đơn không hợp lệ', 400);
+      }
+
+      const result = (await invoiceService.getInvoiceById(invoiceId)) as any;
+
+      if (req.user?.role === 'PATIENT') {
+        const [patientRows] = await pool.execute<any[]>(
+          'SELECT id FROM patients WHERE user_id = ? LIMIT 1',
+          [req.user.id]
+        );
+        if (patientRows.length === 0 || Number(patientRows[0].id) !== Number(result.patient_id)) {
+          return sendError(res, 'Bạn không có quyền xem hóa đơn của bệnh nhân khác', 403);
+        }
+      }
+
       return sendSuccess(res, result, 'Lấy thông tin hóa đơn thành công');
     } catch (err: any) {
       return sendError(res, err.message, 404);

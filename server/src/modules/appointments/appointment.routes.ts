@@ -40,6 +40,7 @@ router.get(
 router.patch(
   '/:id/status',
   authenticateJWT,
+  authorizeRoles('PATIENT', 'RECEPTIONIST', 'DENTIST', 'ADMIN'),
   validateRequest(updateAppointmentStatusSchema),
   appointmentController.updateStatus
 );
@@ -48,6 +49,7 @@ router.patch(
 router.put(
   '/:id/reschedule',
   authenticateJWT,
+  authorizeRoles('PATIENT', 'RECEPTIONIST', 'ADMIN'),
   validateRequest(rescheduleAppointmentSchema),
   appointmentController.reschedule
 );

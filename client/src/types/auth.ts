@@ -18,6 +18,7 @@ export interface DentistProfile {
   employee_code: string;
   specialty: string;
   license_number?: string;
+  experience_years?: number;
   bio?: string;
   room_number?: string;
 }

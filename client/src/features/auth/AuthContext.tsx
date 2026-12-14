@@ -12,7 +12,8 @@ interface AuthContextType {
   verifyOtp: (email: string, otp: string) => Promise<AuthUser>;
   resendOtp: (email: string) => Promise<string>;
   logout: () => void;
-  switchRoleDev: (role: UserRole) => void;
+  updateUserProfile: (updatedUser: AuthUser) => void;
+  refreshProfile: () => Promise<AuthUser | null>;
   hasRole: (roles: UserRole | UserRole[]) => boolean;
 }
 
@@ -37,7 +38,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const checkSession = async () => {
       const storedToken = localStorage.getItem('smilecare_token');
-      if (!storedToken) {
+      if (!storedToken || storedToken.startsWith('mock_token_for_')) {
+        if (storedToken) {
+          localStorage.removeItem('smilecare_token');
+          localStorage.removeItem('smilecare_user');
+          setToken(null);
+          setUser(null);
+        }
         setIsLoading(false);
         return;
       }
@@ -47,8 +54,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(profile);
         localStorage.setItem('smilecare_user', JSON.stringify(profile));
       } catch {
-        // Nếu API backend offline hoặc chưa có MySQL, giữ phiên mock nếu có
-        console.warn('[Auth] Không thể đồng bộ từ /api/auth/me, sử dụng trạng thái lưu trữ hiện tại.');
+        if (!localStorage.getItem('smilecare_token')) {
+          setToken(null);
+          setUser(null);
+        }
       } finally {
         setIsLoading(false);
       }
@@ -121,25 +130,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('smilecare_user');
   };
 
-  // Tiện ích chuyển nhanh vai trò (chỉ giữ tài khoản Admin thật trong hệ thống)
-  const switchRoleDev = (role: UserRole) => {
-    if (role === 'ADMIN') {
-      const adminUser: AuthUser = {
-        id: 4,
-        role: 'ADMIN',
-        roleName: 'Quản trị viên phòng khám',
-        fullName: 'Lê Minh Tuấn (Admin)',
-        email: 'admin@smilecare.vn',
-        phone: '0904444444',
-      };
-      const mockToken = 'mock_token_for_admin';
-      setUser(adminUser);
-      setToken(mockToken);
-      localStorage.setItem('smilecare_token', mockToken);
-      localStorage.setItem('smilecare_user', JSON.stringify(adminUser));
-    } else {
-      console.warn(`[Auth] Hệ thống đã xóa dữ liệu mẫu. Vui lòng đăng nhập bằng tài khoản ${role} đã được tạo.`);
-    }
+  const updateUserProfile = (updatedUser: AuthUser) => {
+    setUser(updatedUser);
+    localStorage.setItem('smilecare_user', JSON.stringify(updatedUser));
+  };
+
+  const refreshProfile = async (): Promise<AuthUser | null> => {
+    const storedToken = localStorage.getItem('smilecare_token');
+    if (!storedToken) return null;
+    const profile = await apiRequest<AuthUser>('/auth/me');
+    updateUserProfile(profile);
+    return profile;
   };
 
   const hasRole = (roles: UserRole | UserRole[]): boolean => {
@@ -160,7 +161,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         verifyOtp,
         resendOtp,
         logout,
-        switchRoleDev,
+        updateUserProfile,
+        refreshProfile,
         hasRole,
       }}
     >

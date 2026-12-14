@@ -1,5 +1,7 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import jwt from 'jsonwebtoken';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { pool } from '../../database/db';
@@ -8,6 +10,20 @@ import { AuthUser, UserRole } from '../../shared/types';
 import { mailService } from '../../shared/mail.service';
 
 export class AuthService {
+  private signAuthTokens(tokenPayload: AuthUser) {
+    const accessToken = jwt.sign(tokenPayload, env.JWT.ACCESS_SECRET, {
+      algorithm: 'HS256',
+      expiresIn: env.JWT.ACCESS_EXPIRES_IN as any,
+    });
+
+    const refreshToken = jwt.sign({ id: tokenPayload.id }, env.JWT.REFRESH_SECRET, {
+      algorithm: 'HS256',
+      expiresIn: env.JWT.REFRESH_EXPIRES_IN as any,
+    });
+
+    return { accessToken, refreshToken };
+  }
+
   // Lấy role_id từ role code
   private async getRoleIdByCode(code: string): Promise<number> {
     const [rows] = await pool.execute<RowDataPacket[]>(
@@ -187,13 +203,7 @@ export class AuthService {
         fullName: user.full_name,
       };
 
-      const accessToken = jwt.sign(tokenPayload, env.JWT.ACCESS_SECRET, {
-        expiresIn: env.JWT.ACCESS_EXPIRES_IN as any,
-      });
-
-      const refreshToken = jwt.sign({ id: user.id }, env.JWT.REFRESH_SECRET, {
-        expiresIn: env.JWT.REFRESH_EXPIRES_IN as any,
-      });
+      const { accessToken, refreshToken } = this.signAuthTokens(tokenPayload);
 
       return {
         user: tokenPayload,
@@ -251,7 +261,7 @@ export class AuthService {
   // 2. ĐĂNG NHẬP (Chung cho cả 4 phân hệ)
   async login(identifier: string, passwordPlain: string) {
     const [rows] = await pool.execute<RowDataPacket[]>(
-      `SELECT u.id, u.email, u.phone, u.password_hash, u.full_name, u.status, r.code as role_code
+      `SELECT u.id, u.email, u.phone, u.password_hash, u.full_name, u.avatar_url, u.status, r.code as role_code
        FROM users u
        JOIN roles r ON u.role_id = r.id
        WHERE u.email = ? OR u.phone = ?
@@ -290,16 +300,13 @@ export class AuthService {
       fullName: user.full_name,
     };
 
-    const accessToken = jwt.sign(tokenPayload, env.JWT.ACCESS_SECRET, {
-      expiresIn: env.JWT.ACCESS_EXPIRES_IN as any,
-    });
-
-    const refreshToken = jwt.sign({ id: user.id }, env.JWT.REFRESH_SECRET, {
-      expiresIn: env.JWT.REFRESH_EXPIRES_IN as any,
-    });
+    const { accessToken, refreshToken } = this.signAuthTokens(tokenPayload);
 
     return {
-      user: tokenPayload,
+      user: {
+        ...tokenPayload,
+        avatarUrl: user.avatar_url || undefined,
+      },
       accessToken,
       refreshToken,
     };
@@ -341,9 +348,9 @@ export class AuthService {
       );
       const userId = userResult.insertId;
 
-      // Nếu là Bác sĩ: Lưu vào bảng dentists
+      // Nếu là Bác sĩ: Lưu vào bảng dentists và tạo lịch làm việc mặc định (T2 - T7)
       if (data.role === 'DENTIST') {
-        await connection.execute(
+        const [dentistRes] = await connection.execute<ResultSetHeader>(
           `INSERT INTO dentists (user_id, employee_code, specialty, license_number, is_active)
            VALUES (?, ?, ?, ?, 1)`,
           [
@@ -353,6 +360,14 @@ export class AuthService {
             data.licenseNumber || null,
           ]
         );
+        const newDentistId = dentistRes.insertId;
+        for (let day = 0; day <= 6; day++) {
+          await connection.execute(
+            `INSERT INTO dentist_schedules (dentist_id, day_of_week, start_time, end_time, slot_duration_minutes, is_active)
+             VALUES (?, ?, '08:00:00', '17:30:00', 30, 1)`,
+            [newDentistId, day]
+          );
+        }
       } else if (data.role === 'RECEPTIONIST' || data.role === 'ADMIN') {
         // Nếu là Lễ tân hoặc Quản trị: Lưu vào bảng staff
         await connection.execute(
@@ -494,7 +509,7 @@ export class AuthService {
       await connection.beginTransaction();
 
       // Kiểm tra token hợp lệ và còn hạn
-      let [tokenRows] = await connection.execute<RowDataPacket[]>(
+      const [tokenRows] = await connection.execute<RowDataPacket[]>(
         `SELECT ut.id as token_id, ut.user_id, ut.expires_at, ut.used_at, u.email, u.full_name, r.code as role_code
          FROM user_tokens ut
          JOIN users u ON ut.user_id = u.id
@@ -504,50 +519,17 @@ export class AuthService {
         [token]
       );
 
-      const isDemoToken = token === 'DEMO-ACTIVATE-TOKEN-2026' || token.startsWith('demo_') || token.startsWith('mock_');
-
       if (tokenRows.length === 0) {
-        if (isDemoToken) {
-          // Tự động tìm user bác sĩ mới hoặc user chờ kích hoạt gần nhất để kích hoạt
-          const [pendingUsers] = await connection.execute<RowDataPacket[]>(
-            `SELECT u.id, u.email, u.full_name, r.code as role_code
-             FROM users u
-             JOIN roles r ON u.role_id = r.id
-             WHERE u.email = 'tien.dentist@smilecare.vn' OR u.status = 'PENDING_ACTIVATION'
-             LIMIT 1`
-          );
-          if (pendingUsers.length > 0) {
-            const pu = pendingUsers[0];
-            const [insRes] = await connection.execute<ResultSetHeader>(
-              `INSERT INTO user_tokens (user_id, token, type, expires_at)
-               VALUES (?, ?, 'ACTIVATION', DATE_ADD(NOW(), INTERVAL 365 DAY))`,
-              [pu.id, token]
-            );
-            tokenRows = [{
-              token_id: insRes.insertId,
-              user_id: pu.id,
-              expires_at: new Date(Date.now() + 365 * 86400000),
-              used_at: null,
-              email: pu.email,
-              full_name: pu.full_name,
-              role_code: pu.role_code,
-            }] as any;
-          } else {
-            throw new Error('Mã kích hoạt không tồn tại. Vui lòng sử dụng mã mẫu: DEMO-ACTIVATE-TOKEN-2026 hoặc lấy link kích hoạt từ trang Quản trị nhân sự.');
-          }
-        } else {
-          throw new Error('Mã kích hoạt không tồn tại. Vui lòng sử dụng mã mẫu: DEMO-ACTIVATE-TOKEN-2026 hoặc lấy link kích hoạt từ trang Quản trị nhân sự.');
-        }
+        throw new Error('Mã kích hoạt không tồn tại hoặc không hợp lệ. Vui lòng kiểm tra lại liên kết trong email hoặc liên hệ Quản trị viên.');
       }
 
       const tokenRecord = tokenRows[0];
 
-      // Với token demo, cho phép kích hoạt / đặt lại mật khẩu nhiều lần
-      if (tokenRecord.used_at && !isDemoToken) {
+      if (tokenRecord.used_at) {
         throw new Error('Liên kết kích hoạt này đã được sử dụng trước đó');
       }
 
-      if (tokenRecord.expires_at && new Date(tokenRecord.expires_at) < new Date() && !isDemoToken) {
+      if (tokenRecord.expires_at && new Date(tokenRecord.expires_at) < new Date()) {
         throw new Error('Liên kết kích hoạt đã hết hạn. Vui lòng liên hệ Quản trị viên để nhận mã mới');
       }
 
@@ -577,13 +559,12 @@ export class AuthService {
         fullName: tokenRecord.full_name,
       };
 
-      const accessToken = jwt.sign(tokenPayload, env.JWT.ACCESS_SECRET, {
-        expiresIn: env.JWT.ACCESS_EXPIRES_IN as any,
-      });
+      const { accessToken, refreshToken } = this.signAuthTokens(tokenPayload);
 
       return {
         user: tokenPayload,
         accessToken,
+        refreshToken,
         message: 'Kích hoạt tài khoản thành công! Bạn có thể sử dụng hệ thống ngay bây giờ.',
       };
     } catch (error) {
@@ -606,19 +587,7 @@ export class AuthService {
     );
 
     if (userRows.length === 0) {
-      // Fallback: Tìm theo tài khoản mặc định nếu là dev mock token có ID lệch
-      const [fallback] = await pool.execute<RowDataPacket[]>(
-        `SELECT u.id, u.email, u.phone, u.full_name, u.avatar_url, u.status, r.code as role_code, r.name as role_name
-         FROM users u
-         JOIN roles r ON u.role_id = r.id
-         WHERE u.email = 'phamlemanh07022005@gmail.com' OR u.phone = '0799079636'
-         LIMIT 1`
-      );
-      if (fallback.length > 0) {
-        userRows = fallback;
-      } else {
-        throw new Error('Người dùng không tồn tại');
-      }
+      throw new Error('Người dùng không tồn tại');
     }
 
     const user = userRows[0];
@@ -679,6 +648,7 @@ export class AuthService {
          u.email,
          u.phone,
          u.full_name,
+         u.avatar_url,
          u.status,
          r.code as role_code,
          r.name as role_name,
@@ -813,6 +783,7 @@ export class AuthService {
          u.email,
          u.phone,
          u.full_name,
+         u.avatar_url,
          u.status,
          u.email_verified_at,
          u.last_login_at,
@@ -1086,6 +1057,230 @@ export class AuthService {
     } finally {
       connection.release();
     }
+  }
+
+  // 16. CẬP NHẬT THÔNG TIN CÁ NHÂN CỦA NGƯỜI DÙNG ĐANG ĐĂNG NHẬP (/me)
+  async updateMyProfile(
+    userId: number,
+    data: {
+      fullName: string;
+      phone?: string | null;
+      email: string;
+      dob?: string | null;
+      gender?: 'MALE' | 'FEMALE' | 'OTHER';
+      address?: string | null;
+      avatarUrl?: string | null;
+      department?: string | null;
+      specialty?: string | null;
+      licenseNumber?: string | null;
+      experienceYears?: number | null;
+      roomNumber?: string | null;
+      bio?: string | null;
+    }
+  ) {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+
+      const [userRows] = await connection.execute<RowDataPacket[]>(
+        `SELECT u.id, u.avatar_url, r.code as role_code
+         FROM users u
+         JOIN roles r ON u.role_id = r.id
+         WHERE u.id = ? LIMIT 1`,
+        [userId]
+      );
+      if (userRows.length === 0) throw new Error('Người dùng không tồn tại');
+      const roleCode = userRows[0].role_code as UserRole;
+
+      const normalizedPhone = data.phone ? data.phone.trim() : null;
+      if (roleCode === 'PATIENT' && !normalizedPhone) {
+        throw new Error('Vui lòng nhập số điện thoại');
+      }
+
+      const [dupEmail] = await connection.execute<RowDataPacket[]>(
+        'SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1',
+        [data.email, userId]
+      );
+      if (dupEmail.length > 0) {
+        throw new Error('Địa chỉ Gmail / Email này đã được tài khoản khác sử dụng');
+      }
+
+      if (normalizedPhone) {
+        const [dupPhone] = await connection.execute<RowDataPacket[]>(
+          'SELECT id FROM users WHERE phone = ? AND id != ? LIMIT 1',
+          [normalizedPhone, userId]
+        );
+        if (dupPhone.length > 0) {
+          throw new Error('Số điện thoại này đã được tài khoản khác sử dụng');
+        }
+      }
+
+      const userFields = ['full_name = ?', 'email = ?', 'phone = ?'];
+      const userValues: any[] = [data.fullName, data.email, normalizedPhone];
+      if (data.avatarUrl !== undefined) {
+        userFields.push('avatar_url = ?');
+        userValues.push(data.avatarUrl ? data.avatarUrl : null);
+      }
+      userValues.push(userId);
+      await connection.execute(`UPDATE users SET ${userFields.join(', ')} WHERE id = ?`, userValues);
+
+      if (roleCode === 'PATIENT') {
+        const [patientRows] = await connection.execute<RowDataPacket[]>(
+          'SELECT id FROM patients WHERE user_id = ? LIMIT 1',
+          [userId]
+        );
+
+        if (patientRows.length > 0) {
+          const patientFields = ['full_name = ?', 'email = ?', 'phone = ?'];
+          const patientValues: any[] = [data.fullName, data.email, normalizedPhone];
+          if (data.dob !== undefined) {
+            patientFields.push('dob = ?');
+            patientValues.push(data.dob ? data.dob : null);
+          }
+          if (data.gender !== undefined) {
+            patientFields.push('gender = ?');
+            patientValues.push(data.gender);
+          }
+          if (data.address !== undefined) {
+            patientFields.push('address = ?');
+            patientValues.push(data.address ? data.address : null);
+          }
+          patientValues.push(userId);
+          await connection.execute(
+            `UPDATE patients SET ${patientFields.join(', ')} WHERE user_id = ?`,
+            patientValues
+          );
+        } else {
+          const patientCode = `BN-${new Date().getFullYear()}-${String(userId).padStart(4, '0')}`;
+          await connection.execute(
+            `INSERT INTO patients (user_id, patient_code, full_name, gender, dob, phone, email, address)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              userId,
+              patientCode,
+              data.fullName,
+              data.gender || 'OTHER',
+              data.dob ? data.dob : null,
+              normalizedPhone,
+              data.email,
+              data.address ? data.address : null,
+            ]
+          );
+        }
+      } else if (roleCode === 'DENTIST') {
+        const dentistFields: string[] = [];
+        const dentistValues: any[] = [];
+        if (data.specialty !== undefined) {
+          dentistFields.push('specialty = ?');
+          dentistValues.push(data.specialty || 'Nha khoa tổng quát');
+        }
+        if (data.licenseNumber !== undefined) {
+          dentistFields.push('license_number = ?');
+          dentistValues.push(data.licenseNumber || null);
+        }
+        if (data.experienceYears !== undefined) {
+          dentistFields.push('experience_years = ?');
+          dentistValues.push(data.experienceYears ?? 0);
+        }
+        if (data.roomNumber !== undefined) {
+          dentistFields.push('room_number = ?');
+          dentistValues.push(data.roomNumber || null);
+        }
+        if (data.bio !== undefined) {
+          dentistFields.push('bio = ?');
+          dentistValues.push(data.bio || null);
+        }
+        if (dentistFields.length > 0) {
+          dentistValues.push(userId);
+          await connection.execute(
+            `UPDATE dentists SET ${dentistFields.join(', ')} WHERE user_id = ?`,
+            dentistValues
+          );
+        }
+      } else if (roleCode === 'RECEPTIONIST' || roleCode === 'ADMIN') {
+        if (data.department !== undefined) {
+          await connection.execute('UPDATE staff SET department = ? WHERE user_id = ?', [
+            data.department || (roleCode === 'ADMIN' ? 'ADMINISTRATION' : 'RECEPTION'),
+            userId,
+          ]);
+        }
+      }
+
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+
+    return this.getCurrentUserProfile(userId);
+  }
+
+  // 17. TẢI LÊN ẢNH ĐẠI DIỆN CÁ NHÂN (/me/avatar)
+  async uploadMyAvatar(userId: number, imageBase64: string) {
+    const match = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i.exec(imageBase64.trim());
+    if (!match) {
+      throw new Error('Định dạng ảnh không hợp lệ. Chỉ hỗ trợ PNG, JPG, WEBP hoặc GIF');
+    }
+
+    const rawExt = match[1].toLowerCase();
+    const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+    const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+
+    const maxBytes = 2 * 1024 * 1024; // 2MB
+    if (buffer.length === 0 || buffer.length > maxBytes) {
+      throw new Error('Kích thước ảnh đại diện tối đa 2MB');
+    }
+
+    const [userRows] = await pool.execute<RowDataPacket[]>(
+      'SELECT id, avatar_url FROM users WHERE id = ? LIMIT 1',
+      [userId]
+    );
+    if (userRows.length === 0) {
+      throw new Error('Người dùng không tồn tại');
+    }
+
+    const avatarsDir = path.resolve(__dirname, '../../../uploads/avatars');
+    fs.mkdirSync(avatarsDir, { recursive: true });
+
+    const fileName = `avatar-${userId}-${Date.now()}.${ext}`;
+    const filePath = path.join(avatarsDir, fileName);
+    fs.writeFileSync(filePath, buffer);
+
+    const oldAvatarUrl = userRows[0].avatar_url as string | null;
+    const newAvatarUrl = `/api/uploads/avatars/${fileName}`;
+
+    await pool.execute('UPDATE users SET avatar_url = ? WHERE id = ?', [newAvatarUrl, userId]);
+
+    if (oldAvatarUrl && oldAvatarUrl.startsWith('/api/uploads/avatars/')) {
+      const oldFilePath = path.join(avatarsDir, path.basename(oldAvatarUrl));
+      if (oldFilePath !== filePath && fs.existsSync(oldFilePath)) {
+        fs.unlink(oldFilePath, () => {});
+      }
+    }
+
+    return this.getCurrentUserProfile(userId);
+  }
+
+  // 18. ĐỔI MẬT KHẨU CÁ NHÂN (/change-password)
+  async changePassword(userId: number, currentPassword: string, newPassword: string) {
+    const [rows] = await pool.execute<RowDataPacket[]>(
+      'SELECT id, password_hash FROM users WHERE id = ? LIMIT 1',
+      [userId]
+    );
+    if (rows.length === 0) {
+      throw new Error('Người dùng không tồn tại');
+    }
+
+    const isCurrentValid = await bcrypt.compare(currentPassword, rows[0].password_hash);
+    if (!isCurrentValid) {
+      throw new Error('Mật khẩu hiện tại không chính xác');
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId]);
+    return { updated: true };
   }
 }
 

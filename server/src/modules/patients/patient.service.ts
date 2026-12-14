@@ -54,8 +54,10 @@ export class PatientService {
     const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT p.id, p.patient_code, p.full_name, p.gender, p.dob, p.phone, p.email,
               p.blood_type, p.allergies, p.created_at,
+              u.avatar_url,
               (SELECT COUNT(*) FROM appointments a WHERE a.patient_id = p.id AND a.status != 'CANCELLED') as total_appointments
        FROM patients p
+       LEFT JOIN users u ON p.user_id = u.id
        ${whereClause}
        ORDER BY p.created_at DESC
        LIMIT ? OFFSET ?`,

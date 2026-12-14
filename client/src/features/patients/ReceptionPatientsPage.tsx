@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Search, UserPlus, Phone, Calendar, CheckCircle2, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../services/api';
+import { UserAvatar } from '../../components/UserAvatar';
 
 interface PatientItem {
   id: number;
   code: string;
   name: string;
+  avatarUrl?: string | null;
   phone: string;
   gender: string;
   dob?: string;
@@ -46,6 +48,7 @@ export const ReceptionPatientsPage: React.FC = () => {
         id: p.id,
         code: p.patient_code || p.patientCode || `BN-${p.id}`,
         name: p.full_name || p.fullName || 'Bệnh nhân',
+        avatarUrl: p.avatar_url || null,
         phone: p.phone || '—',
         gender: p.gender === 'MALE' ? 'Nam' : p.gender === 'FEMALE' ? 'Nữ' : 'Khác',
         dob: p.dob,
@@ -187,7 +190,12 @@ export const ReceptionPatientsPage: React.FC = () => {
               filteredPatients.map((p) => (
                 <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '1rem', fontWeight: 800, color: '#0d9488' }}>{p.code}</td>
-                  <td style={{ padding: '1rem', fontWeight: 700, color: '#0f172a' }}>{p.name}</td>
+                  <td style={{ padding: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <UserAvatar name={p.name} src={p.avatarUrl} size={32} fontSize="0.78rem" />
+                      <span>{p.name}</span>
+                    </div>
+                  </td>
                   <td style={{ padding: '1rem', color: '#475569' }}>{p.phone}</td>
                   <td style={{ padding: '1rem' }}>{p.gender}</td>
                   <td style={{ padding: '1rem', color: '#64748b' }}>{p.lastVisit}</td>

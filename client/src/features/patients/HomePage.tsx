@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { apiRequest } from '../../services/api';
 import {
   Calendar,
   Sparkles,
@@ -7,13 +8,77 @@ import {
   Award,
   Clock,
   ArrowRight,
-  Star,
-  CheckCircle,
   PhoneCall,
-  Activity,
 } from 'lucide-react';
 
+interface FeaturedService {
+  id?: number;
+  title: string;
+  desc: string;
+  price: string;
+  badge: string;
+}
+
+const FALLBACK_SERVICES: FeaturedService[] = [
+  {
+    title: 'Niềng Răng Thẩm Mỹ',
+    desc: 'Mắc cài kim loại, sứ & máng trong suốt Invisalign căn chỉnh khớp cắn chuẩn.',
+    price: 'Từ 18.000.000 đ',
+    badge: 'Chỉnh nha',
+  },
+  {
+    title: 'Cấy Ghép Implant (1 trụ)',
+    desc: 'Phục hồi răng mất trọn đời bằng trụ Implant tích hợp xương nhanh.',
+    price: '22.000.000 đ',
+    badge: 'Cấy ghép Implant',
+  },
+  {
+    title: 'Dán Sứ Veneer',
+    desc: 'Dán mặt sứ thẩm mỹ cho từng răng, trắng tự nhiên, bảo tồn răng gốc.',
+    price: '3.500.000 đ',
+    badge: 'Nha khoa thẩm mỹ',
+  },
+  {
+    title: 'Tẩy Trắng Răng Laser',
+    desc: 'Bật tone nhanh với đèn Laser tại phòng khám, hạn chế ê buốt.',
+    price: '2.500.000 đ',
+    badge: 'Nha khoa thẩm mỹ',
+  },
+  {
+    title: 'Nhổ Răng Khôn Piezotome',
+    desc: 'Phẫu thuật nhổ răng khôn mọc lệch, ngầm bằng sóng siêu âm ít sưng đau.',
+    price: '1.800.000 đ',
+    badge: 'Tiểu phẫu',
+  },
+  {
+    title: 'Lấy Cao Răng Siêu Âm',
+    desc: 'Vệ sinh răng miệng, cạo vôi bằng đầu siêu âm, phòng ngừa viêm nha chu.',
+    price: '350.000 đ',
+    badge: 'Điều trị tổng quát',
+  },
+];
+
 export const HomePage: React.FC = () => {
+  const [featuredServices, setFeaturedServices] = useState<FeaturedService[]>(FALLBACK_SERVICES);
+
+  useEffect(() => {
+    apiRequest<any>('/services?limit=6')
+      .then((res) => {
+        const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+        if (list.length > 0) {
+          setFeaturedServices(
+            list.slice(0, 6).map((s: any) => ({
+              id: s.id,
+              title: s.name,
+              desc: s.description || 'Thực hiện theo quy trình chuẩn nha khoa kỹ thuật số SmileCare.',
+              price: Number(s.price) > 0 ? `${Number(s.price).toLocaleString('vi-VN')} đ` : 'Miễn phí',
+              badge: s.category || 'Dịch vụ',
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
   return (
     <div>
       {/* Hero Section */}
@@ -152,45 +217,8 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-3 gap-6">
-            {[
-              {
-                title: 'Niềng Răng Thẩm Mỹ',
-                desc: 'Mắc cài kim loại, sứ & máng trong suốt Invisalign căn chỉnh khớp cắn chuẩn.',
-                price: 'Từ 25.000.000 đ',
-                badge: 'Ưa chuộng',
-              },
-              {
-                title: 'Cấy Ghép Implant',
-                desc: 'Phục hồi răng mất trọn đời bằng trụ Thụy Sĩ/Hàn Quốc tích hợp xương nhanh.',
-                price: 'Từ 14.500.000 đ/trụ',
-                badge: 'Bảo hành trọn đời',
-              },
-              {
-                title: 'Bọc Răng Sứ Thẩm Mỹ',
-                desc: 'Răng toàn sứ Cercon HT, Zirconia trắng trong tự nhiên, chịu lực cao.',
-                price: 'Từ 3.000.000 đ/răng',
-                badge: 'Chính hãng',
-              },
-              {
-                title: 'Tẩy Trắng Răng Laser',
-                desc: 'Bật 3-5 tone chỉ sau 45 phút điều trị với ánh sáng lạnh không ê buốt.',
-                price: '1.800.000 đ/liệu trình',
-                badge: 'Nhanh chóng',
-              },
-              {
-                title: 'Nhổ Răng Khôn Piezotome',
-                desc: 'Nhổ răng số 8 bằng sóng siêu âm cao tần, giảm sưng đau, lành thương nhanh.',
-                price: 'Từ 1.200.000 đ/răng',
-                badge: 'Không đau',
-              },
-              {
-                title: 'Cạo Vôi Răng & Đánh Bóng',
-                desc: 'Làm sạch mảng bám vi khuẩn bằng đầu rung siêu âm, phòng ngừa viêm nha chu.',
-                price: '250.000 đ/lần',
-                badge: 'Định kỳ 6 tháng',
-              },
-            ].map((srv, idx) => (
-              <div key={idx} className="glass-panel" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            {featuredServices.map((srv, idx) => (
+              <div key={srv.id || idx} className="glass-panel" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                     <span className="badge badge-success">{srv.badge}</span>
@@ -200,7 +228,7 @@ export const HomePage: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
                   <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0d9488' }}>{srv.price}</span>
-                  <Link to="/booking" className="btn btn-outline" style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem' }}>
+                  <Link to={srv.id ? `/booking?serviceId=${srv.id}` : '/booking'} className="btn btn-outline" style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem' }}>
                     Đặt lịch
                   </Link>
                 </div>

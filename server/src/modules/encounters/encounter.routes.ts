@@ -4,36 +4,56 @@ import { authenticateJWT, authorizeRoles } from '../../middlewares/auth.middlewa
 
 const router = Router();
 
-// ─── PHIÊN KHÁM ──────────────────────────────────────────────────────────────
+// ─── BỆNH NHÂN XEM BỆNH ÁN CỦA MÌNH ──────────────────────────────────────────
+router.get('/my', authenticateJWT, authorizeRoles('PATIENT'), (req, res) =>
+  encounterController.getMyEncounters(req, res)
+);
 
-// Bác sĩ bắt đầu phiên khám
-router.post('/', authenticateJWT, authorizeRoles('DENTIST'), (req, res) =>
+// ─── DANH SÁCH & LỊCH SỬ BỆNH ÁN ─────────────────────────────────────────────
+router.get('/', authenticateJWT, authorizeRoles('DENTIST', 'RECEPTIONIST', 'ADMIN'), (req, res) =>
+  encounterController.listEncounters(req, res)
+);
+
+router.get('/patient/:patientId', authenticateJWT, authorizeRoles('DENTIST', 'RECEPTIONIST', 'ADMIN'), (req, res) =>
+  encounterController.getEncountersByPatient(req, res)
+);
+
+// ─── PHIÊN KHÁM ──────────────────────────────────────────────────────────────
+router.post('/', authenticateJWT, authorizeRoles('DENTIST', 'ADMIN'), (req, res) =>
   encounterController.createEncounter(req, res)
 );
 
-// Xem chi tiết phiên khám (Bác sĩ, Lễ tân, Admin)
-router.get('/:id', authenticateJWT, authorizeRoles('DENTIST', 'RECEPTIONIST', 'ADMIN'), (req, res) =>
+router.get('/:id', authenticateJWT, authorizeRoles('DENTIST', 'RECEPTIONIST', 'ADMIN', 'PATIENT'), (req, res) =>
   encounterController.getEncounterById(req, res)
 );
 
-// Bác sĩ cập nhật nội dung phiên khám
-router.patch('/:id', authenticateJWT, authorizeRoles('DENTIST'), (req, res) =>
+router.patch('/:id', authenticateJWT, authorizeRoles('DENTIST', 'ADMIN'), (req, res) =>
   encounterController.updateEncounter(req, res)
 );
 
-// Bác sĩ kết thúc phiên khám
-router.post('/:id/complete', authenticateJWT, authorizeRoles('DENTIST'), (req, res) =>
+router.post('/:id/complete', authenticateJWT, authorizeRoles('DENTIST', 'ADMIN'), (req, res) =>
   encounterController.completeEncounter(req, res)
 );
 
-// Thêm điều trị
-router.post('/:id/treatments', authenticateJWT, authorizeRoles('DENTIST'), (req, res) =>
+// ─── THỦ THUẬT & ĐƠN THUỐC ───────────────────────────────────────────────────
+router.post('/:id/treatments', authenticateJWT, authorizeRoles('DENTIST', 'ADMIN'), (req, res) =>
   encounterController.addTreatment(req, res)
 );
 
-// Thêm đơn thuốc
-router.post('/:id/prescriptions', authenticateJWT, authorizeRoles('DENTIST'), (req, res) =>
+router.patch('/treatments/:treatmentId/status', authenticateJWT, authorizeRoles('DENTIST', 'ADMIN'), (req, res) =>
+  encounterController.updateTreatmentStatus(req, res)
+);
+
+router.delete('/:id/treatments/:treatmentId', authenticateJWT, authorizeRoles('DENTIST', 'ADMIN'), (req, res) =>
+  encounterController.deleteTreatment(req, res)
+);
+
+router.post('/:id/prescriptions', authenticateJWT, authorizeRoles('DENTIST', 'ADMIN'), (req, res) =>
   encounterController.addPrescription(req, res)
+);
+
+router.delete('/:id/prescriptions/:prescriptionId', authenticateJWT, authorizeRoles('DENTIST', 'ADMIN'), (req, res) =>
+  encounterController.deletePrescription(req, res)
 );
 
 export default router;

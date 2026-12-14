@@ -34,14 +34,12 @@ export async function apiRequest<T = any>(
 
   if (!response.ok || !data.success) {
     if (response.status === 401) {
-      const currentToken = localStorage.getItem('smilecare_token');
-      // Chỉ xóa token nếu không phải mock dev token
-      if (currentToken && !currentToken.startsWith('mock_token_for_')) {
-        localStorage.removeItem('smilecare_token');
-        localStorage.removeItem('smilecare_user');
-      }
+      localStorage.removeItem('smilecare_token');
+      localStorage.removeItem('smilecare_user');
     }
-    throw new Error(data.message || `Lỗi API (${response.status})`);
+    const firstFieldError =
+      Array.isArray(data.errors) && data.errors[0]?.message ? data.errors[0].message : null;
+    throw new Error(firstFieldError || data.message || `Lỗi API (${response.status})`);
   }
 
   return data.data as T;

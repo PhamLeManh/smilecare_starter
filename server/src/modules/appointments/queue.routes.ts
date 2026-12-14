@@ -36,7 +36,7 @@ router.patch(
 router.patch(
   '/:id/start-service',
   authenticateJWT,
-  authorizeRoles('DENTIST', 'ADMIN'),
+  authorizeRoles('RECEPTIONIST', 'DENTIST', 'ADMIN'),
   queueController.startService
 );
 
@@ -44,7 +44,7 @@ router.patch(
 router.patch(
   '/:id/complete',
   authenticateJWT,
-  authorizeRoles('DENTIST', 'ADMIN'),
+  authorizeRoles('RECEPTIONIST', 'DENTIST', 'ADMIN'),
   queueController.complete
 );
 

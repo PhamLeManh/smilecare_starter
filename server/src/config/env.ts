@@ -1,6 +1,9 @@
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+
+const ephemeralJwtSecrets: Record<string, string> = {};
 
 function resolveEnvPath(): string | undefined {
   const candidates = [
@@ -21,34 +24,68 @@ function loadEnvFromFile(): string | undefined {
   return envPath;
 }
 
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+  const parsed = parseInt((value || '').trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function resolveJwtSecret(envKey: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET', nodeEnv: string): string {
+  const raw = (process.env[envKey] || '').trim();
+  const isPlaceholder =
+    !raw ||
+    raw.length < 32 ||
+    raw.startsWith('CHANGE_ME') ||
+    raw === 'smilecare_access_secret_2026' ||
+    raw === 'smilecare_refresh_secret_2026';
+
+  if (!isPlaceholder) {
+    return raw;
+  }
+
+  if (nodeEnv === 'production') {
+    throw new Error(
+      `[Security Fatal] Biến môi trường ${envKey} chưa được cấu hình hoặc quá yếu (tối thiểu 32 ký tự).`
+    );
+  }
+
+  if (!ephemeralJwtSecrets[envKey]) {
+    console.warn(
+      `[Security Warning] ${envKey} chưa đạt chuẩn (>= 32 ký tự). Hệ thống đang dùng khóa ngẫu nhiên tạm thời cho phiên dev.`
+    );
+    ephemeralJwtSecrets[envKey] = crypto.randomBytes(32).toString('hex');
+  }
+  return ephemeralJwtSecrets[envKey];
+}
+
 function readEnvValues() {
+  const nodeEnv = (process.env.NODE_ENV || 'development').trim();
   return {
-    PORT: parseInt(process.env.PORT || '5000', 10),
-    NODE_ENV: process.env.NODE_ENV || 'development',
+    PORT: parsePositiveInt(process.env.PORT, 5000),
+    NODE_ENV: nodeEnv,
     DB: {
-      HOST: process.env.DB_HOST || '127.0.0.1',
-      PORT: parseInt(process.env.DB_PORT || '3306', 10),
-      USER: process.env.DB_USER || 'root',
-      PASSWORD: process.env.DB_PASSWORD || '',
-      NAME: process.env.DB_NAME || 'smilecare_db',
+      HOST: (process.env.DB_HOST || '127.0.0.1').trim(),
+      PORT: parsePositiveInt(process.env.DB_PORT, 3306),
+      USER: (process.env.DB_USER || 'root').trim(),
+      PASSWORD: process.env.DB_PASSWORD ?? '',
+      NAME: (process.env.DB_NAME || 'smilecare_db').trim(),
     },
     JWT: {
-      ACCESS_SECRET: process.env.JWT_ACCESS_SECRET || 'smilecare_access_secret_2026',
-      ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '1d',
-      REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || 'smilecare_refresh_secret_2026',
-      REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+      ACCESS_SECRET: resolveJwtSecret('JWT_ACCESS_SECRET', nodeEnv),
+      ACCESS_EXPIRES_IN: (process.env.JWT_ACCESS_EXPIRES_IN || '1d').trim(),
+      REFRESH_SECRET: resolveJwtSecret('JWT_REFRESH_SECRET', nodeEnv),
+      REFRESH_EXPIRES_IN: (process.env.JWT_REFRESH_EXPIRES_IN || '7d').trim(),
     },
-    ACTIVATION_EXPIRES_HOURS: parseInt(process.env.ACTIVATION_EXPIRES_HOURS || '48', 10),
-    FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
+    ACTIVATION_EXPIRES_HOURS: parsePositiveInt(process.env.ACTIVATION_EXPIRES_HOURS, 48),
+    FRONTEND_URL: (process.env.FRONTEND_URL || 'http://localhost:5173').trim(),
     SMTP: {
       SERVICE: (process.env.SMTP_SERVICE || 'gmail').trim(),
       HOST: (process.env.SMTP_HOST || 'smtp.gmail.com').trim(),
-      PORT: parseInt(process.env.SMTP_PORT || '587', 10),
+      PORT: parsePositiveInt(process.env.SMTP_PORT, 587),
       USER: (process.env.SMTP_USER || process.env.EMAIL_USER || '').trim(),
       PASS: (process.env.SMTP_PASS || process.env.EMAIL_PASS || '').trim(),
       FROM: (process.env.SMTP_FROM || 'SmileCare Dental Clinic <no-reply@smilecare.vn>').trim(),
     },
-    OTP_EXPIRES_MINUTES: parseInt(process.env.OTP_EXPIRES_MINUTES || '10', 10),
+    OTP_EXPIRES_MINUTES: parsePositiveInt(process.env.OTP_EXPIRES_MINUTES, 10),
   };
 }
 
