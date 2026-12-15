@@ -16,6 +16,7 @@ import {
 } from '../src/modules/odontograms/odontogram.service';
 import { encounterService } from '../src/modules/encounters/encounter.service';
 import { treatmentPlanService } from '../src/modules/treatments/treatment-plan.service';
+import { mailService } from '../src/shared/mail.service';
 
 function createMockRes() {
   const res: any = {
@@ -599,5 +600,85 @@ test('9. Encounter completion requires diagnosis and treatment plan auto-complet
   } finally {
     (pool as any).getConnection = originalGetConnection;
     (pool as any).query = originalQuery;
+  }
+});
+
+test('10. Sends Gmail notification to patient when Doctor or Receptionist books an appointment', async () => {
+  const originalGetConnection = pool.getConnection.bind(pool);
+  const originalExecute = pool.execute.bind(pool);
+  const originalSendEmail = mailService.sendAppointmentNotificationEmail.bind(mailService);
+
+  const sentPayloads: any[] = [];
+  const d = new Date();
+  d.setDate(d.getDate() + 2);
+  const futureDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  try {
+    (mailService as any).sendAppointmentNotificationEmail = async (payload: any) => {
+      sentPayloads.push(payload);
+      return { sent: true, mode: 'smtp' };
+    };
+
+    (pool as any).getConnection = async () => ({
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      release: () => {},
+      execute: async (sql: string) => {
+        if (sql.includes('FROM dentists WHERE id')) return [[{ id: 1, is_active: 1 }], []];
+        if (sql.includes('FROM services WHERE id')) return [[{ duration_minutes: 30, name: 'Điều trị tủy', price: 1500000 }], []];
+        if (sql.includes('FROM dentist_time_offs')) return [[], []];
+        if (sql.includes('FROM dentist_schedules')) return [[{ start_time: '08:00:00', end_time: '17:30:00', is_active: 1 }], []];
+        if (sql.includes('FROM appointments')) return [[], []];
+        if (sql.includes('INSERT INTO appointments')) return [{ insertId: 777 }, []];
+        return [{ affectedRows: 1 }, []];
+      },
+    });
+
+    (pool as any).execute = async (sql: string) => {
+      if (sql.includes('FROM appointments a')) {
+        return [
+          [
+            {
+              appointment_code: 'LH-20261215-ABC123',
+              appointment_date: futureDate,
+              start_time: '09:30:00',
+              end_time: '10:00:00',
+              notes: 'Tái khám buổi 2',
+              patient_name: 'Phạm Lê Mạnh',
+              patient_email: 'benhnhan@gmail.com',
+              dentist_name: 'ThS. BS. Nguyễn Hoàng Nam',
+              dentist_specialty: 'Implant',
+              room_number: 'Phòng 201',
+              service_name: 'Điều trị tủy',
+            },
+          ],
+          [],
+        ];
+      }
+      return [[], []];
+    };
+
+    const docRes = await appointmentService.bookAppointment(
+      { id: 10, role: 'DENTIST', fullName: 'ThS. BS. Nguyễn Hoàng Nam' },
+      { dentistId: 1, serviceId: 10, appointmentDate: futureDate, startTime: '09:30', patientId: 1, bookingNotes: 'Tái khám buổi 2' }
+    );
+
+    const recRes = await appointmentService.bookAppointment(
+      { id: 2, role: 'RECEPTIONIST', fullName: 'Trần Thị Thu Thảo' },
+      { dentistId: 1, serviceId: 10, appointmentDate: futureDate, startTime: '10:30', patientId: 1 }
+    );
+
+    assert.equal(docRes.emailNotification.sent, true);
+    assert.equal(recRes.emailNotification.sent, true);
+    assert.equal(sentPayloads.length, 2);
+    assert.equal(sentPayloads[0].toEmail, 'benhnhan@gmail.com');
+    assert.equal(sentPayloads[0].eventType, 'CREATED');
+    assert.match(sentPayloads[0].scheduledByLabel, /^Bác sĩ/);
+    assert.match(sentPayloads[1].scheduledByLabel, /^Lễ tân/);
+  } finally {
+    (pool as any).getConnection = originalGetConnection;
+    (pool as any).execute = originalExecute;
+    (mailService as any).sendAppointmentNotificationEmail = originalSendEmail;
   }
 });

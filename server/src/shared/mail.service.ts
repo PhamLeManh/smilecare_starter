@@ -220,6 +220,115 @@ export class MailService {
       `Sử dụng liên kết kích hoạt từ console: ${params.activationLink}`
     );
   }
+
+  /**
+   * Gửi thông báo lịch hẹn / tái khám tới Gmail bệnh nhân (khi bác sĩ hoặc lễ tân đặt/dời/xác nhận/hủy lịch)
+   */
+  async sendAppointmentNotificationEmail(params: {
+    toEmail: string;
+    patientName: string;
+    eventType: 'CREATED' | 'RESCHEDULED' | 'CONFIRMED' | 'CANCELLED';
+    appointmentCode: string;
+    appointmentDate: string;
+    startTime: string;
+    endTime?: string;
+    dentistName: string;
+    dentistSpecialty?: string;
+    roomNumber?: string;
+    serviceName: string;
+    scheduledByLabel: string;
+    notes?: string;
+  }): Promise<MailSendResult> {
+    const safePatient = escapeHtml(params.patientName);
+    const safeCode = escapeHtml(params.appointmentCode);
+    const safeDate = escapeHtml(params.appointmentDate);
+    const safeTime = escapeHtml(
+      params.endTime ? `${params.startTime} - ${params.endTime}` : params.startTime
+    );
+    const safeDentist = escapeHtml(params.dentistName);
+    const safeSpecialty = params.dentistSpecialty ? escapeHtml(params.dentistSpecialty) : '';
+    const safeRoom = params.roomNumber ? escapeHtml(params.roomNumber) : '';
+    const safeService = escapeHtml(params.serviceName);
+    const safeActor = escapeHtml(params.scheduledByLabel);
+    const safeNotes = params.notes ? escapeHtml(params.notes) : '';
+
+    const metaByEvent: Record<
+      'CREATED' | 'RESCHEDULED' | 'CONFIRMED' | 'CANCELLED',
+      { title: string; subtitle: string; badgeColor: string; subjectPrefix: string }
+    > = {
+      CREATED: {
+        title: 'Thông Báo Lịch Hẹn Khám Mới',
+        subtitle: `${safeActor} đã đặt lịch hẹn khám cho bạn tại Nha Khoa SmileCare.`,
+        badgeColor: '#0d9488',
+        subjectPrefix: 'Lịch hẹn mới',
+      },
+      RESCHEDULED: {
+        title: 'Thông Báo Thay Đổi Thời Gian Lịch Hẹn',
+        subtitle: `${safeActor} đã cập nhật lại ngày/giờ cho lịch hẹn của bạn.`,
+        badgeColor: '#0284c7',
+        subjectPrefix: 'Cập nhật lịch hẹn',
+      },
+      CONFIRMED: {
+        title: 'Xác Nhận Lịch Hẹn Khám',
+        subtitle: `${safeActor} đã xác nhận lịch hẹn khám của bạn.`,
+        badgeColor: '#10b981',
+        subjectPrefix: 'Xác nhận lịch hẹn',
+      },
+      CANCELLED: {
+        title: 'Thông Báo Hủy Lịch Hẹn',
+        subtitle: `${safeActor} đã cập nhật hủy lịch hẹn sau.`,
+        badgeColor: '#dc2626',
+        subjectPrefix: 'Hủy lịch hẹn',
+      },
+    };
+
+    const meta = metaByEvent[params.eventType];
+    const subject = `[SmileCare] ${meta.subjectPrefix}: ${params.appointmentDate} (${params.startTime}) - ${params.appointmentCode}`;
+
+    const html = `
+      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+        <div style="background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%); padding: 26px 24px; text-align: center; color: #ffffff;">
+          <h1 style="margin: 0; font-size: 22px; font-weight: 800;">🦷 Nha Khoa SmileCare</h1>
+          <p style="margin: 6px 0 0 0; font-size: 14px; opacity: 0.92;">${meta.title}</p>
+        </div>
+
+        <div style="padding: 28px; color: #1e293b;">
+          <p style="font-size: 15px; margin-top: 0;">Xin chào <strong>${safePatient}</strong>,</p>
+          <p style="font-size: 14px; line-height: 1.6; color: #475569;">${meta.subtitle}</p>
+
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid ${meta.badgeColor}; border-radius: 8px; padding: 16px 18px; margin: 18px 0; font-size: 14px; line-height: 1.7;">
+            <div><strong>Mã lịch hẹn:</strong> <span style="color: ${meta.badgeColor}; font-weight: 800;">${safeCode}</span></div>
+            <div><strong>Ngày khám:</strong> ${safeDate}</div>
+            <div><strong>Khung giờ:</strong> ${safeTime}</div>
+            <div><strong>Dịch vụ:</strong> ${safeService}</div>
+            <div><strong>Bác sĩ phụ trách:</strong> ${safeDentist}${safeSpecialty ? ` (${safeSpecialty})` : ''}</div>
+            ${safeRoom ? `<div><strong>Phòng khám:</strong> ${safeRoom}</div>` : ''}
+            ${safeNotes ? `<div><strong>Ghi chú / Dặn dò:</strong> ${safeNotes}</div>` : ''}
+          </div>
+
+          <p style="font-size: 13px; color: #64748b; line-height: 1.6; margin-bottom: 0;">
+            Vui lòng có mặt trước giờ hẹn khoảng <strong>10–15 phút</strong> để làm thủ tục tiếp đón. Nếu cần thay đổi lịch, bạn có thể đăng nhập cổng bệnh nhân hoặc liên hệ hotline <strong>1900 6868</strong>.
+          </p>
+        </div>
+
+        <div style="background-color: #f8fafc; padding: 16px 24px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #94a3b8;">
+          <p style="margin: 0 0 4px 0;">Hotline CSKH: <strong>1900 6868</strong> • Email: hotro@smilecare.vn</p>
+          <p style="margin: 0;">Hệ thống Nha Khoa Kỹ Thuật Số SmileCare • 123 Nguyễn Huệ, Q.1, TP.HCM</p>
+        </div>
+      </div>
+    `;
+
+    console.log(
+      `[APPOINTMENT EMAIL] 📩 (${params.eventType}) tới ${params.toEmail} | Mã: ${params.appointmentCode} | ${params.appointmentDate} ${params.startTime}`
+    );
+
+    return this.dispatchEmail(
+      params.toEmail,
+      subject,
+      html,
+      `Thông báo lịch hẹn ${params.appointmentCode} (${params.appointmentDate} ${params.startTime}) cho ${params.toEmail}`
+    );
+  }
 }
 
 export const mailService = new MailService();

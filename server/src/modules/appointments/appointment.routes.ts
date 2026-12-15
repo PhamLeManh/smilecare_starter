@@ -13,11 +13,11 @@ const router = Router();
 // 1. Tính toán khung giờ trống (Công khai để bệnh nhân xem trước khi đặt)
 router.get('/available-slots', appointmentController.getAvailableSlots);
 
-// 2. Đặt lịch khám mới (Cần đăng nhập: Bệnh nhân, Lễ tân, Quản trị viên)
+// 2. Đặt lịch khám mới (Bệnh nhân, Lễ tân, Bác sĩ, Quản trị viên)
 router.post(
   '/',
   authenticateJWT,
-  authorizeRoles('PATIENT', 'RECEPTIONIST', 'ADMIN'),
+  authorizeRoles('PATIENT', 'RECEPTIONIST', 'DENTIST', 'ADMIN'),
   validateRequest(bookAppointmentSchema),
   appointmentController.book
 );
@@ -49,7 +49,7 @@ router.patch(
 router.put(
   '/:id/reschedule',
   authenticateJWT,
-  authorizeRoles('PATIENT', 'RECEPTIONIST', 'ADMIN'),
+  authorizeRoles('PATIENT', 'RECEPTIONIST', 'DENTIST', 'ADMIN'),
   validateRequest(rescheduleAppointmentSchema),
   appointmentController.reschedule
 );

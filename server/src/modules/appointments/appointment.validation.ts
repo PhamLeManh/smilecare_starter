@@ -19,6 +19,7 @@ export const bookAppointmentSchema = z.object({
     .object({
       fullName: z.string().min(2, 'Họ tên tối thiểu 2 ký tự'),
       phone: z.string().regex(/^[0-9]{9,11}$/, 'Số điện thoại không đúng định dạng'),
+      email: z.string().email('Email không đúng định dạng').optional().or(z.literal('')),
       gender: z.enum(['MALE', 'FEMALE', 'OTHER']).default('OTHER'),
       dob: z.string().optional(),
       address: z.string().optional(),

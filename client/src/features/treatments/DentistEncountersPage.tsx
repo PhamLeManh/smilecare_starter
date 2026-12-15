@@ -829,6 +829,13 @@ export const DentistEncountersPage: React.FC = () => {
                     >
                       <HeartHandshake size={15} /> Lập Phác Đồ Nhiều Buổi
                     </Link>
+                    <Link
+                      to={`/booking?patientId=${selectedEncounter.patient_id}`}
+                      className="btn btn-secondary"
+                      style={{ fontSize: '0.82rem' }}
+                    >
+                      Hẹn Tái Khám (Gửi Gmail)
+                    </Link>
                   </div>
                 </div>
 

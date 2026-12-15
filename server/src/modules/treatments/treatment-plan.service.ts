@@ -589,7 +589,7 @@ export class TreatmentPlanService {
       `Phác đồ ${sess.plan_code} - Buổi ${sess.session_number}: ${sess.title}${sess.tooth_code ? ` (Răng ${sess.tooth_code})` : ''}`;
 
     const booked = await appointmentService.bookAppointment(
-      { ...currentUser, role: 'RECEPTIONIST' },
+      currentUser,
       {
         dentistId: Number(sess.dentist_id),
         serviceId: Number(effectiveServiceId),

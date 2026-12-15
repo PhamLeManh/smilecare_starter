@@ -13,6 +13,8 @@ import {
   ArrowLeft,
   ShieldCheck,
   RefreshCw,
+  Mail,
+  User,
 } from 'lucide-react';
 
 interface ServiceItem {
@@ -44,13 +46,15 @@ interface SlotItem {
 }
 
 export const BookingPage: React.FC = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const paramServiceId = searchParams.get('serviceId');
   const paramDentistId = searchParams.get('dentistId');
+  const paramPatientId = searchParams.get('patientId');
   const rescheduleId = searchParams.get('reschedule');
+  const isStaffBooking = Boolean(isAuthenticated && user && user.role !== 'PATIENT');
 
   const [step, setStep] = useState<number>(1);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -63,6 +67,8 @@ export const BookingPage: React.FC = () => {
 
   const [serviceList, setServiceList] = useState<ServiceItem[]>([]);
   const [dentistList, setDentistList] = useState<DentistItem[]>([]);
+  const [patientList, setPatientList] = useState<any[]>([]);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(paramPatientId || '');
   const [serviceCategoryFilter, setServiceCategoryFilter] = useState<string>('ALL');
 
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
@@ -85,10 +91,25 @@ export const BookingPage: React.FC = () => {
       setLoadingCatalog(true);
       setCatalogError(null);
       try {
-        const [dentistsRes, servicesRes] = await Promise.all([
+        const [dentistsRes, servicesRes, patientsRes] = await Promise.all([
           apiRequest<any>('/dentists?limit=100'),
           apiRequest<any>('/services?limit=100'),
+          isStaffBooking ? apiRequest<any>('/patients?limit=100').catch(() => null) : Promise.resolve(null),
         ]);
+
+        if (patientsRes) {
+          const rawPatients = Array.isArray(patientsRes?.data)
+            ? patientsRes.data
+            : Array.isArray(patientsRes)
+            ? patientsRes
+            : [];
+          setPatientList(rawPatients);
+          if (paramPatientId && rawPatients.some((p: any) => String(p.id) === paramPatientId)) {
+            setSelectedPatientId(paramPatientId);
+          } else if (!paramPatientId && rawPatients.length > 0) {
+            setSelectedPatientId((prev) => prev || String(rawPatients[0].id));
+          }
+        }
 
         const rawDentists = Array.isArray(dentistsRes?.data)
           ? dentistsRes.data
@@ -249,6 +270,10 @@ export const BookingPage: React.FC = () => {
       setError('Vui lòng chọn một khung giờ trống trước khi xác nhận.');
       return;
     }
+    if (isStaffBooking && !rescheduleInfo && !selectedPatientId) {
+      setError('Vui lòng chọn bệnh nhân cần đặt lịch.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -275,6 +300,7 @@ export const BookingPage: React.FC = () => {
             appointmentDate: selectedDate,
             startTime: selectedSlot,
             bookingNotes: bookingNotes.trim() || undefined,
+            patientId: isStaffBooking ? Number(selectedPatientId) : undefined,
           }),
         });
         setBookingSuccess(res);
@@ -309,9 +335,31 @@ export const BookingPage: React.FC = () => {
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.5rem' }}>
             {bookingSuccess.isReschedule ? 'Dời Lịch Khám Thành Công!' : 'Đặt Lịch Khám Thành Công!'}
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '2rem' }}>
+          <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '1.25rem' }}>
             Hệ thống đã xác nhận lịch hẹn của bạn và đồng bộ tới Lễ tân cùng Bác sĩ phụ trách.
           </p>
+
+          {bookingSuccess.emailNotification?.message && (
+            <div
+              style={{
+                padding: '0.85rem 1rem',
+                borderRadius: '8px',
+                marginBottom: '1.5rem',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem',
+                background: bookingSuccess.emailNotification.sent ? '#ecfdf5' : '#fffbeb',
+                color: bookingSuccess.emailNotification.sent ? '#065f46' : '#92400e',
+                border: `1px solid ${bookingSuccess.emailNotification.sent ? '#a7f3d0' : '#fde68a'}`,
+              }}
+            >
+              <Mail size={16} />
+              <span>{bookingSuccess.emailNotification.message}</span>
+            </div>
+          )}
 
           <div
             style={{
@@ -355,11 +403,21 @@ export const BookingPage: React.FC = () => {
 
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button
-              onClick={() => navigate('/my-appointments')}
+              onClick={() =>
+                navigate(
+                  user?.role === 'RECEPTIONIST'
+                    ? '/reception/schedule'
+                    : user?.role === 'DENTIST'
+                    ? '/dentist'
+                    : user?.role === 'ADMIN'
+                    ? '/admin'
+                    : '/my-appointments'
+                )
+              }
               className="btn btn-primary"
               style={{ padding: '0.75rem 1.5rem' }}
             >
-              Xem Lịch Hẹn Của Tôi
+              {isStaffBooking ? 'Về Bảng Điều Khiển' : 'Xem Lịch Hẹn Của Tôi'}
             </button>
             {!bookingSuccess.isReschedule && (
               <button
@@ -882,6 +940,27 @@ export const BookingPage: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {isStaffBooking && !rescheduleInfo && (
+                  <div style={{ background: '#f0fdfa', border: '1px solid #99f6e4', padding: '1rem 1.25rem', borderRadius: '10px', marginBottom: '1.25rem' }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#0f766e', marginBottom: '0.5rem' }}>
+                      <User size={16} /> Đặt lịch cho Bệnh nhân * (Hệ thống sẽ gửi thông báo về Gmail của bệnh nhân)
+                    </label>
+                    <select
+                      className="form-input"
+                      value={selectedPatientId}
+                      onChange={(e) => setSelectedPatientId(e.target.value)}
+                      required
+                    >
+                      <option value="">-- Chọn bệnh nhân --</option>
+                      {patientList.map((pt) => (
+                        <option key={pt.id} value={pt.id}>
+                          {pt.full_name} ({pt.patient_code}) — {pt.phone}{pt.email ? ` • ${pt.email}` : ' • Chưa có Gmail'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="form-group" style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1.25rem' }}>
                   <label className="form-label">

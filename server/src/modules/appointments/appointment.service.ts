@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { pool } from '../../database/db';
 import { AuthUser } from '../../shared/types';
+import { mailService } from '../../shared/mail.service';
 
 export interface TimeSlot {
   startTime: string; // HH:mm
@@ -27,6 +28,112 @@ export class AppointmentService {
   // Tiện ích định dạng ngắn 'HH:mm'
   private formatShortTime(timeStr: string): string {
     return timeStr.slice(0, 5);
+  }
+
+  private formatActorLabel(currentUser: AuthUser): string {
+    const name = currentUser.fullName ? ` ${currentUser.fullName}` : '';
+    if (currentUser.role === 'DENTIST') return `Bác sĩ${name}`;
+    if (currentUser.role === 'RECEPTIONIST') return `Lễ tân${name}`;
+    if (currentUser.role === 'ADMIN') return `Quản trị viên${name}`;
+    return `Bệnh nhân${name}`;
+  }
+
+  private async notifyPatientAppointmentEmail(params: {
+    appointmentId: number;
+    eventType: 'CREATED' | 'RESCHEDULED' | 'CONFIRMED' | 'CANCELLED';
+    currentUser: AuthUser;
+    notes?: string;
+  }) {
+    if (params.currentUser.role === 'PATIENT') {
+      return {
+        attempted: false,
+        sent: false,
+        mode: 'skipped' as const,
+        recipientEmail: null as string | null,
+        message: 'Bệnh nhân tự đặt lịch',
+      };
+    }
+
+    try {
+      const [rows] = await pool.execute<RowDataPacket[]>(
+        `SELECT a.appointment_code, a.appointment_date, a.start_time, a.end_time, a.notes,
+                p.full_name AS patient_name,
+                COALESCE(NULLIF(TRIM(p.email), ''), NULLIF(TRIM(up.email), '')) AS patient_email,
+                ud.full_name AS dentist_name, d.specialty AS dentist_specialty, d.room_number,
+                s.name AS service_name
+         FROM appointments a
+         JOIN patients p ON a.patient_id = p.id
+         LEFT JOIN users up ON p.user_id = up.id
+         JOIN dentists d ON a.dentist_id = d.id
+         JOIN users ud ON d.user_id = ud.id
+         LEFT JOIN services s ON a.service_id = s.id
+         WHERE a.id = ?
+         LIMIT 1`,
+        [params.appointmentId]
+      );
+
+      if (rows.length === 0) {
+        return {
+          attempted: false,
+          sent: false,
+          mode: 'skipped' as const,
+          recipientEmail: null as string | null,
+          message: 'Không tìm thấy thông tin lịch hẹn để gửi email',
+        };
+      }
+
+      const info = rows[0];
+      const recipientEmail = info.patient_email ? String(info.patient_email).trim() : '';
+      if (!recipientEmail) {
+        return {
+          attempted: false,
+          sent: false,
+          mode: 'no_email' as const,
+          recipientEmail: null as string | null,
+          message: 'Bệnh nhân chưa cập nhật địa chỉ Gmail nên chưa thể gửi email thông báo',
+        };
+      }
+
+      const dateStr =
+        info.appointment_date instanceof Date
+          ? info.appointment_date.toISOString().slice(0, 10)
+          : String(info.appointment_date).slice(0, 10);
+
+      const mailRes = await mailService.sendAppointmentNotificationEmail({
+        toEmail: recipientEmail,
+        patientName: info.patient_name || 'Quý khách',
+        eventType: params.eventType,
+        appointmentCode: info.appointment_code,
+        appointmentDate: dateStr,
+        startTime: String(info.start_time || '').slice(0, 5),
+        endTime: info.end_time ? String(info.end_time).slice(0, 5) : undefined,
+        dentistName: info.dentist_name || 'Bác sĩ SmileCare',
+        dentistSpecialty: info.dentist_specialty || undefined,
+        roomNumber: info.room_number || undefined,
+        serviceName: info.service_name || 'Khám & Điều trị nha khoa',
+        scheduledByLabel: this.formatActorLabel(params.currentUser),
+        notes: params.notes || info.notes || undefined,
+      });
+
+      return {
+        attempted: true,
+        sent: mailRes.sent,
+        mode: mailRes.mode,
+        recipientEmail,
+        message: mailRes.sent
+          ? `Đã gửi thông báo lịch hẹn tới Gmail ${recipientEmail}`
+          : `Chưa gửi được email tới ${recipientEmail} (${mailRes.errorMessage || 'chưa cấu hình SMTP'})`,
+      };
+    } catch (err: any) {
+      console.warn('[Appointment Email Notification Warning]', err?.message || err);
+      return {
+        attempted: true,
+        sent: false,
+        mode: 'failed' as const,
+        recipientEmail: null as string | null,
+        message: `Lỗi gửi email thông báo: ${err?.message || 'Không xác định'}`,
+      };
+    }
   }
 
   private getTodayLocalString(now: Date = new Date()): string {
@@ -236,6 +343,7 @@ export class AppointmentService {
       newPatient?: {
         fullName: string;
         phone: string;
+        email?: string;
         gender?: 'MALE' | 'FEMALE' | 'OTHER';
         dob?: string;
         address?: string;
@@ -281,12 +389,13 @@ export class AppointmentService {
           // Tạo nhanh hồ sơ bệnh nhân vãng lai
           const patientCode = `BN-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
           const [newPatientResult] = await connection.execute<ResultSetHeader>(
-            `INSERT INTO patients (patient_code, full_name, phone, gender, dob, address)
-             VALUES (?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO patients (patient_code, full_name, phone, email, gender, dob, address)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [
               patientCode,
               data.newPatient.fullName,
               data.newPatient.phone,
+              data.newPatient.email?.trim() || null,
               data.newPatient.gender || 'OTHER',
               data.newPatient.dob || null,
               data.newPatient.address || null,
@@ -423,6 +532,13 @@ export class AppointmentService {
 
       await connection.commit();
 
+      const emailNotification = await this.notifyPatientAppointmentEmail({
+        appointmentId,
+        eventType: 'CREATED',
+        currentUser,
+        notes: data.bookingNotes,
+      });
+
       return {
         id: appointmentId,
         appointmentCode,
@@ -433,7 +549,10 @@ export class AppointmentService {
         startTime: this.formatShortTime(startTimeSql),
         endTime: this.formatShortTime(endTimeSql),
         status: initialStatus,
-        message: 'Đặt lịch khám thành công!',
+        emailNotification,
+        message: emailNotification.sent
+          ? `Đặt lịch khám thành công! ${emailNotification.message}`
+          : 'Đặt lịch khám thành công!',
       };
     } catch (error: any) {
       await connection.rollback();
@@ -673,11 +792,29 @@ export class AppointmentService {
 
       await connection.commit();
 
+      const emailEvent =
+        newStatus === 'CONFIRMED'
+          ? 'CONFIRMED'
+          : newStatus === 'CANCELLED'
+          ? 'CANCELLED'
+          : null;
+      const emailNotification = emailEvent
+        ? await this.notifyPatientAppointmentEmail({
+            appointmentId: id,
+            eventType: emailEvent,
+            currentUser,
+            notes: reason,
+          })
+        : undefined;
+
       return {
         id,
         fromStatus: oldStatus,
         toStatus: newStatus,
-        message: `Đã cập nhật trạng thái lịch hẹn thành ${newStatus}`,
+        emailNotification,
+        message: emailNotification?.sent
+          ? `Đã cập nhật trạng thái lịch hẹn thành ${newStatus} và gửi thông báo Gmail`
+          : `Đã cập nhật trạng thái lịch hẹn thành ${newStatus}`,
       };
     } catch (error) {
       await connection.rollback();
@@ -723,6 +860,14 @@ export class AppointmentService {
         );
         if (patients.length === 0 || Number(patients[0].id) !== Number(appointment.patient_id)) {
           throw new Error('Bạn không có quyền dời lịch hẹn này');
+        }
+      } else if (currentUser.role === 'DENTIST') {
+        const [dentists] = await connection.execute<RowDataPacket[]>(
+          'SELECT id FROM dentists WHERE user_id = ? LIMIT 1',
+          [currentUser.id]
+        );
+        if (dentists.length === 0 || Number(dentists[0].id) !== Number(appointment.dentist_id)) {
+          throw new Error('Bạn không có quyền dời lịch hẹn của bác sĩ khác');
         }
       } else if (currentUser.role !== 'RECEPTIONIST' && currentUser.role !== 'ADMIN') {
         throw new Error('Bạn không có quyền dời lịch hẹn này');
@@ -799,12 +944,22 @@ export class AppointmentService {
 
       await connection.commit();
 
+      const emailNotification = await this.notifyPatientAppointmentEmail({
+        appointmentId: id,
+        eventType: 'RESCHEDULED',
+        currentUser,
+        notes: data.reason,
+      });
+
       return {
         id,
         appointmentDate: data.appointmentDate,
         startTime: this.formatShortTime(startTimeSql),
         endTime: this.formatShortTime(endTimeSql),
-        message: 'Dời lịch hẹn thành công!',
+        emailNotification,
+        message: emailNotification.sent
+          ? `Dời lịch hẹn thành công! ${emailNotification.message}`
+          : 'Dời lịch hẹn thành công!',
       };
     } catch (error) {
       await connection.rollback();

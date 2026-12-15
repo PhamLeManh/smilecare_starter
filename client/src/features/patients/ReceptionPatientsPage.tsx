@@ -26,6 +26,7 @@ export const ReceptionPatientsPage: React.FC = () => {
   const [walkInData, setWalkInData] = useState({
     fullName: '',
     phone: '',
+    email: '',
     gender: 'FEMALE',
     dob: '',
     address: '',
@@ -88,6 +89,7 @@ export const ReceptionPatientsPage: React.FC = () => {
         body: JSON.stringify({
           fullName: walkInData.fullName,
           phone: walkInData.phone,
+          email: walkInData.email.trim() || undefined,
           gender: walkInData.gender,
           dob: walkInData.dob || undefined,
           address: walkInData.address || undefined,
@@ -97,19 +99,7 @@ export const ReceptionPatientsPage: React.FC = () => {
       setSuccess(`Đã tạo hồ sơ bệnh nhân ${walkInData.fullName} thành công!`);
       fetchPatients();
     } catch (err: any) {
-      // Local fallback
-      const newP: PatientItem = {
-        id: patients.length + 1,
-        code: `BN-${new Date().getFullYear()}-${String(patients.length + 1).padStart(4, '0')}`,
-        name: walkInData.fullName,
-        phone: walkInData.phone,
-        gender: walkInData.gender === 'MALE' ? 'Nam' : 'Nữ',
-        dob: walkInData.dob || '1995-01-01',
-        lastVisit: new Date().toISOString().slice(0, 10),
-      };
-      setPatients([newP, ...patients]);
-      setShowWalkInModal(false);
-      setSuccess(`Đã tạo hồ sơ bệnh nhân ${newP.name} (${newP.code})!`);
+      alert(err.message || 'Không thể tạo hồ sơ bệnh nhân mới');
     }
     setTimeout(() => setSuccess(null), 4000);
   };
@@ -201,7 +191,7 @@ export const ReceptionPatientsPage: React.FC = () => {
                   <td style={{ padding: '1rem', color: '#64748b' }}>{p.lastVisit}</td>
                   <td style={{ padding: '1rem', textAlign: 'right' }}>
                     <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
-                      <Link to="/booking" className="btn btn-outline" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
+                      <Link to={`/booking?patientId=${p.id}`} className="btn btn-outline" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
                         Đặt Lịch
                       </Link>
                     </div>
@@ -258,6 +248,17 @@ export const ReceptionPatientsPage: React.FC = () => {
                     <option value="OTHER">Khác</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Gmail bệnh nhân (để nhận thông báo lịch hẹn)</label>
+                <input
+                  type="email"
+                  className="form-input"
+                  placeholder="benhnhan@gmail.com"
+                  value={walkInData.email}
+                  onChange={(e) => setWalkInData({ ...walkInData, email: e.target.value })}
+                />
               </div>
 
               <div className="form-group">

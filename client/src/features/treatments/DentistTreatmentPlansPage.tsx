@@ -297,7 +297,7 @@ export const DentistTreatmentPlansPage: React.FC = () => {
     }
     setSaving(true);
     try {
-      await apiRequest(
+      const res = await apiRequest<any>(
         `/treatment-plans/${scheduleTarget.plan.id}/sessions/${scheduleTarget.session.id}/schedule`,
         {
           method: 'POST',
@@ -310,7 +310,13 @@ export const DentistTreatmentPlansPage: React.FC = () => {
       );
       setScheduleTarget(null);
       await fetchData();
-      showToast('success', 'Đã đặt lịch hẹn tái khám cho buổi điều trị!');
+      const emailMsg = res?.appointment?.emailNotification?.message;
+      showToast(
+        'success',
+        emailMsg
+          ? `Đã đặt lịch hẹn tái khám cho buổi điều trị! (${emailMsg})`
+          : 'Đã đặt lịch hẹn tái khám cho buổi điều trị!'
+      );
     } catch (err: any) {
       showToast('error', err.message || 'Không thể đặt lịch cho buổi này');
     } finally {
