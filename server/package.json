@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "node ./node_modules/typescript/bin/tsc",
     "start": "node dist/server.js",
     "test": "tsx --test tests/security-and-booking.test.ts",
     "db:clear": "tsx src/database/seeds/clear.ts",
