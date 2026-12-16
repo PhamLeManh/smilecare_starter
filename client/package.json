@@ -1,3 +1,4 @@
+
 {
   "name": "smilecare-client",
   "private": true,
@@ -5,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node ./node_modules/typescript/bin/tsc && vite build",
+    "build": "npx --no-install tsc && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
