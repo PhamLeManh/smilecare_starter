@@ -23,7 +23,7 @@ export const AdminAuditLogsPage: React.FC = () => {
         </p>
       </div>
 
-      <div className="glass-panel" style={{ padding: '1.75rem' }}>
+      <div className="glass-panel table-responsive" style={{ padding: '1.5rem' }}>
         {logs.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#64748b' }}>
             <FileX size={32} style={{ margin: '0 auto 0.75rem auto', color: '#94a3b8' }} />

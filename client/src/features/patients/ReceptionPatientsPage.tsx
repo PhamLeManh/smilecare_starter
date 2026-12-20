@@ -150,7 +150,7 @@ export const ReceptionPatientsPage: React.FC = () => {
       </div>
 
       {/* Patient Table */}
-      <div className="glass-panel" style={{ padding: '1.75rem' }}>
+      <div className="glass-panel table-responsive" style={{ padding: '1.5rem' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid #cbd5e1', color: '#475569' }}>
@@ -205,8 +205,8 @@ export const ReceptionPatientsPage: React.FC = () => {
 
       {/* Walk-In Modal */}
       {showWalkInModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-          <div className="glass-panel" style={{ width: '480px', padding: '2rem', background: '#fff' }}>
+        <div className="modal-overlay">
+          <div className="glass-panel modal-card">
             <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '1.25rem', color: '#0f172a' }}>
               Tạo Hồ Sơ Khách Vãng Lai / Gọi Điện
             </h3>

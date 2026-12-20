@@ -673,7 +673,7 @@ export const DentistEncountersPage: React.FC = () => {
       )}
 
       {/* Bố cục 2 cột: Danh sách bệnh án (trái) + Chi tiết EMR (phải) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '1.5rem', alignItems: 'start' }}>
+      <div className="split-sidebar-grid">
         {/* Cột trái: Danh sách bệnh án */}
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <div style={{ position: 'relative', marginBottom: '0.75rem' }}>

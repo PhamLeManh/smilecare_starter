@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -11,12 +11,32 @@ import {
   Sparkles,
   ShieldCheck,
   LayoutDashboard,
+  Menu,
+  X,
 } from 'lucide-react';
 import { UserRole } from '../types/auth';
 
 export const PublicLayout: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  const navItems = [
+    { to: '/', label: 'Trang Chủ', active: location.pathname === '/' },
+    { to: '/services', label: 'Dịch Vụ & Bảng Giá', active: location.pathname.startsWith('/services') },
+    { to: '/dentists', label: 'Đội Ngũ Bác Sĩ', active: location.pathname.startsWith('/dentists') },
+    ...(isAuthenticated && user?.role === 'PATIENT'
+      ? [
+          { to: '/my-appointments', label: 'Lịch Hẹn Của Tôi', active: location.pathname.startsWith('/my-appointments') },
+          { to: '/my-records', label: 'Hồ Sơ Y Tế', active: location.pathname.startsWith('/my-records') },
+          { to: '/profile', label: 'Trang Cá Nhân', active: location.pathname.startsWith('/profile') },
+        ]
+      : []),
+  ];
 
   const getPortalLink = () => {
     if (!user) return '/login';
@@ -43,14 +63,14 @@ export const PublicLayout: React.FC = () => {
           gap: '0.5rem',
         }}
       >
-        <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
             <Phone size={13} color="#2dd4bf" /> Hotline: <strong style={{ color: '#ffffff' }}>1900 6868</strong>
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <span className="public-topbar-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
             <Clock size={13} color="#2dd4bf" /> Giờ khám: 08:00 - 20:00 (Thứ 2 - Chủ Nhật)
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <span className="public-topbar-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
             <MapPin size={13} color="#2dd4bf" /> 123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh
           </span>
         </div>
@@ -104,20 +124,9 @@ export const PublicLayout: React.FC = () => {
             </div>
           </Link>
 
-          {/* Navigation Menu */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '0.15rem', flexWrap: 'nowrap' }}>
-            {[
-              { to: '/', label: 'Trang Chủ', active: location.pathname === '/' },
-              { to: '/services', label: 'Dịch Vụ & Bảng Giá', active: location.pathname.startsWith('/services') },
-              { to: '/dentists', label: 'Đội Ngũ Bác Sĩ', active: location.pathname.startsWith('/dentists') },
-              ...(isAuthenticated && user?.role === 'PATIENT'
-                ? [
-                    { to: '/my-appointments', label: 'Lịch Hẹn Của Tôi', active: location.pathname.startsWith('/my-appointments') },
-                    { to: '/my-records', label: 'Hồ Sơ Y Tế', active: location.pathname.startsWith('/my-records') },
-                    { to: '/profile', label: 'Trang Cá Nhân', active: location.pathname.startsWith('/profile') },
-                  ]
-                : []),
-            ].map((item) => (
+          {/* Navigation Menu (Desktop 1 line) */}
+          <nav className="public-desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '0.15rem', flexWrap: 'nowrap' }}>
+            {navItems.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
@@ -135,8 +144,8 @@ export const PublicLayout: React.FC = () => {
             ))}
           </nav>
 
-          {/* Right Action Section */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+          {/* Right Action Section (Desktop) */}
+          <div className="public-desktop-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
             {isAuthenticated ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 {user?.role !== 'PATIENT' ? (
@@ -228,7 +237,94 @@ export const PublicLayout: React.FC = () => {
               <Calendar size={15} /> Đặt Lịch Khám
             </Link>
           </div>
+
+          {/* Mobile Controls */}
+          <div className="public-mobile-controls">
+            <Link to="/booking" className="btn btn-primary" style={{ padding: '0.45rem 0.75rem', fontSize: '0.82rem' }}>
+              <Calendar size={14} /> Đặt Lịch
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="Mở menu điều hướng"
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                background: '#f8fafc',
+                color: '#0f172a',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </div>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="public-mobile-drawer">
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginBottom: '0.85rem' }}>
+              {navItems.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  style={{
+                    padding: '0.7rem 0.85rem',
+                    borderRadius: '8px',
+                    fontSize: '0.95rem',
+                    fontWeight: 600,
+                    background: item.active ? '#f0fdfa' : 'transparent',
+                    color: item.active ? '#0d9488' : '#1e293b',
+                  }}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+
+            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              {isAuthenticated ? (
+                <>
+                  {user?.role !== 'PATIENT' ? (
+                    <Link to={getPortalLink()} onClick={() => setMobileMenuOpen(false)} className="btn btn-primary" style={{ width: '100%' }}>
+                      <LayoutDashboard size={16} /> Vào Cổng {user?.roleName || user?.role}
+                    </Link>
+                  ) : (
+                    <Link to="/profile" onClick={() => setMobileMenuOpen(false)} className="btn btn-secondary" style={{ width: '100%', justifyContent: 'flex-start' }}>
+                      <User size={16} /> {user?.fullName} (Trang cá nhân)
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      logout();
+                    }}
+                    className="btn btn-secondary"
+                    style={{ width: '100%', color: '#dc2626' }}
+                  >
+                    <LogOut size={16} /> Đăng Xuất
+                  </button>
+                </>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                  <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="btn btn-secondary">
+                    Đăng Nhập
+                  </Link>
+                  <Link to="/register" onClick={() => setMobileMenuOpen(false)} className="btn btn-outline">
+                    Đăng Ký
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Page Content */}
@@ -286,7 +382,7 @@ export const PublicLayout: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ borderTop: '1px solid #1e293b', paddingTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: '#64748b' }}>
+          <div style={{ borderTop: '1px solid #1e293b', paddingTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.8rem', color: '#64748b' }}>
             <span>© 2026 Nha Khoa SmileCare. Bản quyền thuộc về hệ thống SmileCare Dental.</span>
             <span>Thiết kế theo chuẩn RBAC 4 Phân Hệ & Cơ sở dữ liệu MySQL đồng bộ.</span>
           </div>

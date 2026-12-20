@@ -374,10 +374,10 @@ export const DentistOdontogramPage: React.FC = () => {
 
       {/* Main Canvas + Inspector */}
       <div className="grid grid-cols-3 gap-6" style={{ marginBottom: '1.5rem' }}>
-        <div className="glass-panel" style={{ gridColumn: 'span 2', padding: '1.75rem', opacity: loadingChart ? 0.65 : 1 }}>
+        <div className="glass-panel col-span-2-lg" style={{ padding: '1.5rem', opacity: loadingChart ? 0.65 : 1 }}>
           {/* Upper Jaw */}
           <div style={{ marginBottom: '1.75rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.6rem' }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>
                 {dentitionMode === 'ADULT' ? 'CUNG 1 (PHẢI TRÊN)' : 'CUNG 5 (SỮA PHẢI TRÊN)'}
               </span>
@@ -387,16 +387,18 @@ export const DentistOdontogramPage: React.FC = () => {
               </span>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '1.25rem', background: '#f8fafc', padding: '1.1rem', borderRadius: '12px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
-              <div style={{ display: 'flex', gap: '0.35rem' }}>{upperRight.map(renderToothBox)}</div>
-              <div style={{ width: '2px', background: '#cbd5e1', flexShrink: 0 }} />
-              <div style={{ display: 'flex', gap: '0.35rem' }}>{upperLeft.map(renderToothBox)}</div>
+            <div className="odontogram-scroll">
+              <div className="odontogram-jaw-inner">
+                <div style={{ display: 'flex', gap: '0.35rem' }}>{upperRight.map(renderToothBox)}</div>
+                <div style={{ width: '2px', height: '64px', background: '#cbd5e1', flexShrink: 0 }} />
+                <div style={{ display: 'flex', gap: '0.35rem' }}>{upperLeft.map(renderToothBox)}</div>
+              </div>
             </div>
           </div>
 
           {/* Lower Jaw */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.6rem' }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>
                 {dentitionMode === 'ADULT' ? 'CUNG 4 (PHẢI DƯỚI)' : 'CUNG 8 (SỮA PHẢI DƯỚI)'}
               </span>
@@ -406,10 +408,12 @@ export const DentistOdontogramPage: React.FC = () => {
               </span>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '1.25rem', background: '#f8fafc', padding: '1.1rem', borderRadius: '12px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
-              <div style={{ display: 'flex', gap: '0.35rem' }}>{lowerRight.map(renderToothBox)}</div>
-              <div style={{ width: '2px', background: '#cbd5e1', flexShrink: 0 }} />
-              <div style={{ display: 'flex', gap: '0.35rem' }}>{lowerLeft.map(renderToothBox)}</div>
+            <div className="odontogram-scroll">
+              <div className="odontogram-jaw-inner">
+                <div style={{ display: 'flex', gap: '0.35rem' }}>{lowerRight.map(renderToothBox)}</div>
+                <div style={{ width: '2px', height: '64px', background: '#cbd5e1', flexShrink: 0 }} />
+                <div style={{ display: 'flex', gap: '0.35rem' }}>{lowerLeft.map(renderToothBox)}</div>
+              </div>
             </div>
           </div>
 

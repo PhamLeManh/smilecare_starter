@@ -1,5 +1,5 @@
-import React from 'react';
-import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
   Sparkles,
@@ -18,12 +18,20 @@ import {
   Layers,
   HeartHandshake,
   BarChart3,
+  Menu,
+  X,
 } from 'lucide-react';
 import { UserRole } from '../types/auth';
 
 export const PortalLayout: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileSidebarOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = () => {
     logout();
@@ -83,30 +91,45 @@ export const PortalLayout: React.FC = () => {
 
   return (
     <div className="portal-container">
+      {mobileSidebarOpen && (
+        <div className="portal-backdrop" onClick={() => setMobileSidebarOpen(false)} />
+      )}
+
       {/* Sidebar Navigation */}
-      <aside className="portal-sidebar">
+      <aside className={`portal-sidebar ${mobileSidebarOpen ? 'open' : ''}`}>
         {/* Brand Header */}
-        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '8px',
-              background: `linear-gradient(135deg, ${portal.color} 0%, #0f172a 100%)`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-            }}
-          >
-            <Sparkles size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>SmileCare</div>
-            <div style={{ fontSize: '0.68rem', fontWeight: 700, color: portal.color, letterSpacing: '0.04em' }}>
-              {portal.title}
+        <div style={{ padding: '1.25rem 1.25rem', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '8px',
+                background: `linear-gradient(135deg, ${portal.color} 0%, #0f172a 100%)`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#ffffff',
+                flexShrink: 0,
+              }}
+            >
+              <Sparkles size={18} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>SmileCare</div>
+              <div style={{ fontSize: '0.68rem', fontWeight: 700, color: portal.color, letterSpacing: '0.04em' }}>
+                {portal.title}
+              </div>
             </div>
           </div>
+          <button
+            type="button"
+            className="portal-sidebar-close"
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="Đóng menu"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         {/* Portal Tag Badge */}
@@ -183,8 +206,16 @@ export const PortalLayout: React.FC = () => {
       <div className="portal-content">
         {/* Top Header */}
         <header className="portal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+            <button
+              type="button"
+              className="portal-menu-btn"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Mở menu cổng nghiệp vụ"
+            >
+              <Menu size={20} />
+            </button>
+            <h2 className="portal-title-text" style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {portal.title}
             </h2>
           </div>
@@ -230,7 +261,7 @@ export const PortalLayout: React.FC = () => {
                   user?.fullName ? user.fullName.charAt(0) : 'U'
                 )}
               </div>
-              <div>
+              <div className="portal-user-meta">
                 <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a' }}>
                   {user?.fullName}
                 </div>

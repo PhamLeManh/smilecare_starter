@@ -126,7 +126,7 @@ export const DentistsPage: React.FC = () => {
                 fontSize="2.25rem"
               />
 
-              <div style={{ flex: 1, minWidth: '280px' }}>
+              <div style={{ flex: 1, minWidth: 'min(260px, 100%)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap', marginBottom: '0.3rem' }}>
                   <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a' }}>{doc.full_name}</h2>
                   {doc.room_number && <span className="badge badge-info">{doc.room_number}</span>}

@@ -432,8 +432,8 @@ export const ReceptionQueuePage: React.FC = () => {
 
       {/* Check-In Modal */}
       {showCheckInModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-          <div className="glass-panel" style={{ width: '480px', padding: '2rem', background: '#fff' }}>
+        <div className="modal-overlay">
+          <div className="glass-panel modal-card">
             <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '1.25rem', color: '#0f172a' }}>
               Tiếp Nhận &amp; Cấp Số Thứ Tự Tại Quầy
             </h3>

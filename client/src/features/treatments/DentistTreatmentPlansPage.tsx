@@ -569,7 +569,7 @@ export const DentistTreatmentPlansPage: React.FC = () => {
                             ))}
                           </select>
                         </div>
-                        <div style={{ gridColumn: 'span 2' }}>
+                        <div className="col-span-2">
                           <label className="form-label" style={{ fontSize: '0.74rem' }}>Nội dung công việc buổi {idx + 1} *</label>
                           <input
                             className="form-input"

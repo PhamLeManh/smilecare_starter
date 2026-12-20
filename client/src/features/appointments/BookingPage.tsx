@@ -378,7 +378,7 @@ export const BookingPage: React.FC = () => {
               </strong>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', fontSize: '0.9rem' }}>
+            <div className="grid grid-cols-2 gap-4" style={{ fontSize: '0.9rem' }}>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.8rem' }}>Dịch vụ:</span>
                 <strong style={{ color: '#0f172a' }}>{selectedService?.name}</strong>
@@ -670,7 +670,7 @@ export const BookingPage: React.FC = () => {
               </h2>
               <div className="grid grid-cols-2 gap-4">
                 {dentistList.length === 0 ? (
-                  <div className="glass-panel" style={{ gridColumn: 'span 2', padding: '3rem 2rem', textAlign: 'center' }}>
+                  <div className="glass-panel col-span-2" style={{ padding: '3rem 2rem', textAlign: 'center' }}>
                     <p style={{ color: '#0f172a', fontWeight: 700, fontSize: '1.1rem', marginBottom: '0.5rem' }}>
                       Hiện tại phòng khám chưa có bác sĩ nào đang hoạt động
                     </p>
@@ -894,8 +894,8 @@ export const BookingPage: React.FC = () => {
                 Bước 4: Kiểm Tra Thông Tin &amp; Xác Nhận Lịch Hẹn
               </h2>
 
-              <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+              <div className="glass-panel" style={{ padding: '1.5rem', marginBottom: '2rem' }}>
+                <div className="grid grid-cols-2 gap-4" style={{ marginBottom: '1.5rem' }}>
                   <div>
                     <span style={{ fontSize: '0.8rem', color: '#64748b' }}>DỊCH VỤ ĐĂNG KÝ:</span>
                     <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>

@@ -136,7 +136,7 @@ export const MyAppointmentsPage: React.FC = () => {
               <div>{getStatusBadge(apt.status)}</div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', fontSize: '0.925rem', marginBottom: '1.25rem' }}>
+            <div className="grid grid-cols-2 gap-4" style={{ fontSize: '0.925rem', marginBottom: '1.25rem' }}>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.8rem' }}>Dịch vụ:</span>
                 <strong style={{ color: '#0f172a' }}>{apt.service_name}</strong>

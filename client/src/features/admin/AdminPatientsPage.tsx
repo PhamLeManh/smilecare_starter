@@ -381,7 +381,7 @@ export const AdminPatientsPage: React.FC = () => {
       </div>
 
       {/* Patients Table */}
-      <div className="glass-panel" style={{ padding: '1.5rem', overflowX: 'auto' }}>
+      <div className="glass-panel table-responsive" style={{ padding: '1.5rem' }}>
         {loading ? (
           <p style={{ textAlign: 'center', color: '#64748b', padding: '2rem' }}>Đang tải danh sách tài khoản bệnh nhân...</p>
         ) : error ? (

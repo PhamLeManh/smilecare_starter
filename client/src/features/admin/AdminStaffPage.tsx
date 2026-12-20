@@ -262,7 +262,7 @@ export const AdminStaffPage: React.FC = () => {
       )}
 
       {/* Staff Table */}
-      <div className="glass-panel" style={{ padding: '1.75rem' }}>
+      <div className="glass-panel table-responsive" style={{ padding: '1.5rem' }}>
         {listLoading ? (
           <p style={{ textAlign: 'center', color: '#64748b', padding: '2rem' }}>Đang tải danh sách nhân sự...</p>
         ) : listError ? (
@@ -551,8 +551,8 @@ export const AdminStaffPage: React.FC = () => {
 
       {/* ── Modal: Sửa thông tin nhân viên ───────────────────────── */}
       {editTarget && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-          <div className="glass-panel" style={{ width: '480px', padding: '2rem', background: '#fff' }}>
+        <div className="modal-overlay">
+          <div className="glass-panel modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
               <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
                 Sửa Thông Tin: {editTarget.full_name}

@@ -68,6 +68,11 @@
   padding: 0;
 }
 
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--slate-50);
@@ -336,4 +341,234 @@ button, input, select, textarea {
   background: linear-gradient(135deg, var(--primary-600) 0%, var(--primary-700) 100%);
   color: #ffffff;
   box-shadow: 0 4px 10px rgba(13, 148, 136, 0.2);
+}
+
+/* =============================================================================
+   Responsive Utilities (Mobile / Tablet / Desktop)
+   ============================================================================= */
+.col-span-2 {
+  grid-column: span 2;
+}
+
+.col-span-2-lg {
+  grid-column: span 2;
+}
+
+.split-sidebar-grid {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.odontogram-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #f8fafc;
+  padding: 1.1rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.odontogram-jaw-inner {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.25rem;
+  width: max-content;
+  margin: 0 auto;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.75rem;
+  background: #ffffff;
+}
+
+.hero-section {
+  padding: 4.5rem 0;
+}
+
+.hero-title {
+  font-size: clamp(1.85rem, 4.5vw, 2.85rem);
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  margin-bottom: 1.25rem;
+}
+
+.section-heading {
+  font-size: clamp(1.45rem, 3.2vw, 2rem);
+  font-weight: 800;
+  color: #0f172a;
+}
+
+/* Public Header Mobile Navigation */
+.public-mobile-controls {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.public-mobile-drawer {
+  display: none;
+}
+
+/* Portal Mobile Sidebar Drawer */
+.portal-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid var(--slate-200);
+  background: var(--slate-50);
+  color: var(--slate-700);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.portal-sidebar-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--slate-600);
+  cursor: pointer;
+}
+
+.portal-backdrop {
+  display: none;
+}
+
+@media (max-width: 1080px) {
+  .public-desktop-nav,
+  .public-desktop-actions {
+    display: none !important;
+  }
+
+  .public-mobile-controls {
+    display: flex;
+  }
+
+  .public-mobile-drawer {
+    display: block;
+    background: #ffffff;
+    border-top: 1px solid var(--slate-200);
+    border-bottom: 1px solid var(--slate-200);
+    box-shadow: var(--shadow-lg);
+    padding: 0.75rem 1rem 1.25rem 1rem;
+  }
+}
+
+@media (max-width: 992px) {
+  .col-span-2-lg {
+    grid-column: span 1;
+  }
+
+  .split-sidebar-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-menu-btn {
+    display: inline-flex;
+  }
+
+  .portal-sidebar-close {
+    display: inline-flex;
+  }
+
+  .portal-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    width: 270px;
+    max-width: 85vw;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease-out;
+    box-shadow: var(--shadow-xl);
+    overflow-y: auto;
+  }
+
+  .portal-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .portal-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 50;
+  }
+
+  .portal-body {
+    padding: 1.15rem;
+  }
+
+  .portal-header {
+    padding: 0.65rem 1rem;
+    height: auto;
+    min-height: 60px;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .col-span-2 {
+    grid-column: span 1;
+  }
+
+  .container {
+    padding: 0 1rem;
+  }
+
+  .hero-section {
+    padding: 2.5rem 0;
+  }
+
+  .public-topbar-secondary {
+    display: none !important;
+  }
+
+  .portal-user-meta {
+    display: none;
+  }
+
+  .portal-title-text {
+    font-size: 0.92rem !important;
+  }
+
+  .modal-card {
+    padding: 1.25rem;
+  }
 }

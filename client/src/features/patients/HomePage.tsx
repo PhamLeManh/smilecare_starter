@@ -83,9 +83,9 @@ export const HomePage: React.FC = () => {
     <div>
       {/* Hero Section */}
       <section
+        className="hero-section"
         style={{
           background: 'linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 50%, #ffffff 100%)',
-          padding: '4.5rem 0',
           position: 'relative',
           overflow: 'hidden',
           borderBottom: '1px solid #e2e8f0',
@@ -113,16 +113,7 @@ export const HomePage: React.FC = () => {
               NHA KHOA KỸ THUẬT SỐ CHUẨN Y KHOA QUỐC TẾ
             </div>
 
-            <h1
-              style={{
-                fontSize: '2.85rem',
-                fontWeight: 800,
-                color: '#0f172a',
-                lineHeight: 1.2,
-                letterSpacing: '-0.03em',
-                marginBottom: '1.25rem',
-              }}
-            >
+            <h1 className="hero-title">
               Nụ Cười Rạng Rỡ <br />
               <span style={{ color: '#0d9488' }}>Khởi Đầu Sự Tự Tin Của Bạn</span>
             </h1>
@@ -141,7 +132,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Micro stats */}
-            <div style={{ display: 'flex', gap: '2rem', marginTop: '3rem', paddingTop: '1.5rem', borderTop: '1px solid #cbd5e1' }}>
+            <div style={{ display: 'flex', gap: '1.5rem 2.25rem', flexWrap: 'wrap', marginTop: '3rem', paddingTop: '1.5rem', borderTop: '1px solid #cbd5e1' }}>
               <div>
                 <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0d9488' }}>15,000+</div>
                 <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Bệnh nhân hài lòng</div>
@@ -210,7 +201,7 @@ export const HomePage: React.FC = () => {
       <section style={{ padding: '4rem 0', backgroundColor: '#f8fafc' }}>
         <div className="container">
           <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 3rem auto' }}>
-            <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#0f172a' }}>Dịch Vụ Nha Khoa Toàn Diện</h2>
+            <h2 className="section-heading">Dịch Vụ Nha Khoa Toàn Diện</h2>
             <p style={{ color: '#64748b', marginTop: '0.5rem' }}>
               Giải pháp chăm sóc răng miệng chuyên sâu với chi phí minh bạch và bảo hành dài hạn
             </p>
@@ -241,7 +232,7 @@ export const HomePage: React.FC = () => {
       {/* Booking CTA Banner */}
       <section style={{ padding: '4rem 0', background: 'linear-gradient(135deg, #0d9488 0%, #0369a1 100%)', color: '#ffffff' }}>
         <div className="container" style={{ textAlign: 'center', maxWidth: '720px' }}>
-          <h2 style={{ fontSize: '2.25rem', fontWeight: 800, marginBottom: '1rem' }}>
+          <h2 className="section-heading" style={{ color: '#ffffff', marginBottom: '1rem' }}>
             Sẵn Sàng Nâng Tầm Nụ Cười Của Bạn?
           </h2>
           <p style={{ fontSize: '1.05rem', color: '#ccfbf1', marginBottom: '2rem', lineHeight: 1.6 }}>
