@@ -1,5 +1,26 @@
+import fs from 'fs';
 import mysql from 'mysql2/promise';
 import { env } from '../config/env';
+
+function buildSslConfig(): mysql.PoolOptions['ssl'] {
+  if (!env.DB.SSL) {
+    return undefined;
+  }
+
+  let ca: string | undefined;
+  if (env.DB.SSL_CA) {
+    if (fs.existsSync(env.DB.SSL_CA)) {
+      ca = fs.readFileSync(env.DB.SSL_CA, 'utf8');
+    } else {
+      ca = env.DB.SSL_CA.replace(/\\n/g, '\n');
+    }
+  }
+
+  return {
+    rejectUnauthorized: env.DB.SSL_REJECT_UNAUTHORIZED,
+    ...(ca ? { ca } : {}),
+  };
+}
 
 export const pool = mysql.createPool({
   host: env.DB.HOST,
@@ -7,6 +28,7 @@ export const pool = mysql.createPool({
   user: env.DB.USER,
   password: env.DB.PASSWORD,
   database: env.DB.NAME,
+  ssl: buildSslConfig(),
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
@@ -20,7 +42,9 @@ export const pool = mysql.createPool({
 export async function testDbConnection(): Promise<boolean> {
   try {
     const connection = await pool.getConnection();
-    console.log(`[Database] Kết nối MySQL thành công tới database: ${env.DB.NAME} (${env.DB.HOST}:${env.DB.PORT})`);
+    console.log(
+      `[Database] Kết nối MySQL thành công tới database: ${env.DB.NAME} (${env.DB.HOST}:${env.DB.PORT}, SSL: ${env.DB.SSL ? 'ON' : 'OFF'})`
+    );
     connection.release();
     return true;
   } catch (error: any) {

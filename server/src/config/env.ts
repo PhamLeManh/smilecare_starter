@@ -57,17 +57,38 @@ function resolveJwtSecret(envKey: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET', no
   return ephemeralJwtSecrets[envKey];
 }
 
+function parseOptionalBool(value: string | undefined): boolean | undefined {
+  if (value === undefined) return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return undefined;
+  if (['true', '1', 'yes', 'on', 'require'].includes(normalized)) return true;
+  if (['false', '0', 'no', 'off', 'disable'].includes(normalized)) return false;
+  return undefined;
+}
+
 function readEnvValues() {
   const nodeEnv = (process.env.NODE_ENV || 'development').trim();
+  const dbHost = (process.env.DB_HOST || '127.0.0.1').trim();
+  const explicitDbSsl = parseOptionalBool(process.env.DB_SSL);
+  const isLocalHost = dbHost === '127.0.0.1' || dbHost === 'localhost' || dbHost === '::1';
+  const dbSslEnabled = explicitDbSsl !== undefined ? explicitDbSsl : !isLocalHost || nodeEnv === 'production';
+  const dbSslCa = (process.env.DB_SSL_CA || '').trim();
+  const explicitRejectUnauthorized = parseOptionalBool(process.env.DB_SSL_REJECT_UNAUTHORIZED);
+  const dbSslRejectUnauthorized =
+    explicitRejectUnauthorized !== undefined ? explicitRejectUnauthorized : Boolean(dbSslCa);
+
   return {
     PORT: parsePositiveInt(process.env.PORT, 5000),
     NODE_ENV: nodeEnv,
     DB: {
-      HOST: (process.env.DB_HOST || '127.0.0.1').trim(),
+      HOST: dbHost,
       PORT: parsePositiveInt(process.env.DB_PORT, 3306),
       USER: (process.env.DB_USER || 'root').trim(),
       PASSWORD: process.env.DB_PASSWORD ?? '',
       NAME: (process.env.DB_NAME || 'smilecare_db').trim(),
+      SSL: dbSslEnabled,
+      SSL_CA: dbSslCa,
+      SSL_REJECT_UNAUTHORIZED: dbSslRejectUnauthorized,
     },
     JWT: {
       ACCESS_SECRET: resolveJwtSecret('JWT_ACCESS_SECRET', nodeEnv),
