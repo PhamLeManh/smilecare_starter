@@ -37,7 +37,7 @@ export class ServiceCatalogService {
     );
     const total = countRows[0].total;
 
-    const [rows] = await pool.execute<RowDataPacket[]>(
+    const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT s.id, s.name, s.category, s.description, s.price, s.duration_minutes,
               s.warranty_months, s.is_active, s.created_at
        FROM services s

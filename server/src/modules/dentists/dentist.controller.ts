@@ -17,6 +17,7 @@ export class DentistController {
       });
       return sendSuccess(res, result, 'Lấy danh sách bác sĩ thành công');
     } catch (err: any) {
+      console.error('[DentistController.listDentists Error]:', err);
       return sendError(res, err.message, 500);
     }
   }
@@ -48,6 +49,7 @@ export class DentistController {
       const result = await dentistService.updateDentistProfile(dentist.id, req.body);
       return sendSuccess(res, result, 'Cập nhật hồ sơ bác sĩ thành công');
     } catch (err: any) {
+      console.error('[DentistController.listDentists Error]:', err);
       return sendError(res, err.message, 500);
     }
   }
@@ -58,6 +60,7 @@ export class DentistController {
       const result = await dentistService.updateDentistProfile(parseInt(req.params.id), req.body);
       return sendSuccess(res, result, 'Cập nhật hồ sơ bác sĩ thành công');
     } catch (err: any) {
+      console.error('[DentistController.listDentists Error]:', err);
       return sendError(res, err.message, 500);
     }
   }
@@ -70,6 +73,7 @@ export class DentistController {
       const result = await dentistService.getDentistSchedules(parseInt(req.params.id));
       return sendSuccess(res, result, 'Lấy lịch làm việc thành công');
     } catch (err: any) {
+      console.error('[DentistController.listDentists Error]:', err);
       return sendError(res, err.message, 500);
     }
   }
@@ -102,6 +106,7 @@ export class DentistController {
       const result = await dentistService.deactivateSchedule(dentist.id, parseInt(req.params.day));
       return sendSuccess(res, result, 'Đã tắt ca làm việc');
     } catch (err: any) {
+      console.error('[DentistController.listDentists Error]:', err);
       return sendError(res, err.message, 500);
     }
   }
@@ -126,6 +131,7 @@ export class DentistController {
       const result = await dentistService.getTimeOffs(dentist.id, req.query.status as string);
       return sendSuccess(res, result, 'Lấy danh sách nghỉ phép thành công');
     } catch (err: any) {
+      console.error('[DentistController.listDentists Error]:', err);
       return sendError(res, err.message, 500);
     }
   }
@@ -141,6 +147,7 @@ export class DentistController {
       const result = await dentistService.approveTimeOff(parseInt(id), status, adminNote);
       return sendSuccess(res, result, 'Xử lý đơn nghỉ phép thành công');
     } catch (err: any) {
+      console.error('[DentistController.listDentists Error]:', err);
       return sendError(res, err.message, 500);
     }
   }
@@ -164,6 +171,7 @@ export class DentistController {
       });
       return sendSuccess(res, result, 'Lấy lịch khám thành công');
     } catch (err: any) {
+      console.error('[DentistController.listDentists Error]:', err);
       return sendError(res, err.message, 500);
     }
   }

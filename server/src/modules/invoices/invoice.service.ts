@@ -143,7 +143,7 @@ export class InvoiceService {
     );
     const total = countRows[0].total;
 
-    const [rows] = await pool.execute<RowDataPacket[]>(
+    const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT i.id, i.invoice_number, i.subtotal, i.discount_amount, i.total_amount,
               i.status, i.paid_amount, i.created_at,
               p.patient_code, p.full_name as patient_name, p.phone as patient_phone

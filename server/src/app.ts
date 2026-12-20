@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import fs from 'fs';
 import path from 'path';
 import { env } from './config/env';
+import { pool } from './database/db';
 import { errorHandler } from './middlewares/error.middleware';
 
 // ─── Module Routes ────────────────────────────────────────────────────────────
@@ -28,6 +29,16 @@ fs.mkdirSync(path.join(uploadsDir, 'avatars'), { recursive: true });
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+        'connect-src': ["'self'", 'https:', 'http:'],
+        'upgrade-insecure-requests': env.NODE_ENV === 'production' ? [] : null,
+      },
+    },
   })
 );
 app.use(
@@ -47,13 +58,30 @@ if (env.NODE_ENV !== 'test') {
 }
 
 // ─── Health Check API ─────────────────────────────────────────────────────────
-app.get('/health', (req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'healthy',
+app.get('/health', async (req: Request, res: Response) => {
+  let dbConnected = false;
+  let dbError: string | undefined;
+  try {
+    await pool.query('SELECT 1');
+    dbConnected = true;
+  } catch (err: any) {
+    dbError = err?.message || 'Database connection failed';
+  }
+
+  res.status(dbConnected ? 200 : 503).json({
+    status: dbConnected ? 'healthy' : 'degraded',
     service: 'smilecare-backend',
     version: '1.0.0',
     uptimeSeconds: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
+    database: {
+      connected: dbConnected,
+      host: env.DB.HOST,
+      port: env.DB.PORT,
+      name: env.DB.NAME,
+      ssl: env.DB.SSL,
+      ...(dbError ? { error: dbError } : {}),
+    },
     modules: ['auth', 'appointments', 'queue', 'patients', 'services', 'dentists', 'encounters', 'invoices'],
   });
 });

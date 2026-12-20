@@ -40,7 +40,7 @@ export class DentistService {
     );
     const total = countRows[0].total;
 
-    const [rows] = await pool.execute<RowDataPacket[]>(
+    const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT d.id, d.employee_code, d.specialty, d.license_number, d.experience_years,
               d.bio, d.consultation_fee, d.room_number, d.is_active, d.created_at,
               u.full_name, u.email, u.phone, u.avatar_url,
@@ -279,7 +279,7 @@ export class DentistService {
     );
     const total = countRows[0].total;
 
-    const [rows] = await pool.execute<RowDataPacket[]>(
+    const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.status,
               a.chief_complaint, a.notes, a.priority,
               p.id as patient_id, p.patient_code, p.full_name as patient_name,

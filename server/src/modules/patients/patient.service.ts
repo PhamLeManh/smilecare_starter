@@ -51,7 +51,7 @@ export class PatientService {
     );
     const total = countRows[0].total;
 
-    const [rows] = await pool.execute<RowDataPacket[]>(
+    const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT p.id, p.patient_code, p.full_name, p.gender, p.dob, p.phone, p.email,
               p.blood_type, p.allergies, p.created_at,
               u.avatar_url,
@@ -221,7 +221,7 @@ export class PatientService {
     );
     const total = countRows[0].total;
 
-    const [rows] = await pool.execute<RowDataPacket[]>(
+    const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.status, a.chief_complaint, a.notes,
               a.created_at, a.cancelled_at, a.cancellation_reason,
               d.id as dentist_id,

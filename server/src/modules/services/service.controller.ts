@@ -18,6 +18,7 @@ export class ServiceController {
       });
       return sendSuccess(res, result, 'Lấy danh sách dịch vụ thành công');
     } catch (err: any) {
+      console.error('[ServiceController.listServices Error]:', err);
       return sendError(res, err.message, err.statusCode || 500);
     }
   }
@@ -64,6 +65,7 @@ export class ServiceController {
       const result = await serviceCatalogService.createService(req.body);
       return sendSuccess(res, result, 'Tạo dịch vụ mới thành công', 201);
     } catch (err: any) {
+      console.error('[ServiceController.listServices Error]:', err);
       return sendError(res, err.message, err.statusCode || 500);
     }
   }
@@ -75,6 +77,7 @@ export class ServiceController {
       const result = await serviceCatalogService.updateService(parseInt(id), req.body);
       return sendSuccess(res, result, 'Cập nhật dịch vụ thành công');
     } catch (err: any) {
+      console.error('[ServiceController.listServices Error]:', err);
       return sendError(res, err.message, err.statusCode || 500);
     }
   }
