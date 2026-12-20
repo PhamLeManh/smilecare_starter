@@ -105,6 +105,9 @@ function readEnvValues() {
       USER: (process.env.SMTP_USER || process.env.EMAIL_USER || '').trim(),
       PASS: (process.env.SMTP_PASS || process.env.EMAIL_PASS || '').trim(),
       FROM: (process.env.SMTP_FROM || 'SmileCare Dental Clinic <no-reply@smilecare.vn>').trim(),
+      RESEND_API_KEY: (process.env.RESEND_API_KEY || '').trim(),
+      BREVO_API_KEY: (process.env.BREVO_API_KEY || '').trim(),
+      WEBHOOK_URL: (process.env.MAIL_WEBHOOK_URL || '').trim(),
     },
     OTP_EXPIRES_MINUTES: parsePositiveInt(process.env.OTP_EXPIRES_MINUTES, 10),
   };

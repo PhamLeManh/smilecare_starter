@@ -9,7 +9,8 @@ export class AuthController {
       const result = await authService.registerPatient(req.body);
       return sendSuccess(res, result, result.message, 201);
     } catch (error: any) {
-      return sendError(res, error.message || 'Lỗi khi đăng ký tài khoản', 400);
+      console.error('[AuthController.registerPatient Error]:', error?.message || error);
+      return sendError(res, error.message || 'Lỗi khi đăng ký tài khoản', error.statusCode || 400);
     }
   }
 
@@ -20,7 +21,8 @@ export class AuthController {
       const result = await authService.verifyRegistrationOtp(email, otp);
       return sendSuccess(res, result, result.message);
     } catch (error: any) {
-      return sendError(res, error.message || 'Xác thực mã OTP thất bại', 400);
+      console.error('[AuthController.verifyOtp Error]:', error?.message || error);
+      return sendError(res, error.message || 'Xác thực mã OTP thất bại', error.statusCode || 400);
     }
   }
 
@@ -31,7 +33,8 @@ export class AuthController {
       const result = await authService.resendRegistrationOtp(email);
       return sendSuccess(res, result, result.message);
     } catch (error: any) {
-      return sendError(res, error.message || 'Lỗi khi gửi lại mã OTP', 400);
+      console.error('[AuthController.resendOtp Error]:', error?.message || error);
+      return sendError(res, error.message || 'Lỗi khi gửi lại mã OTP', error.statusCode || 400);
     }
   }
 

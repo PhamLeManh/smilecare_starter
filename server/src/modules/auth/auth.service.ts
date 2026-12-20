@@ -50,13 +50,16 @@ export class AuthService {
     try {
       await connection.beginTransaction();
 
-      // Kiểm tra trùng SĐT hoặc Email của tài khoản ĐÃ KÍCH HOẠT (ACTIVE)
+      // Kiểm tra trùng SĐT hoặc Email của tài khoản ĐÃ KÍCH HOẠT hoặc ĐANG BỊ KHÓA
       const [existingActive] = await connection.execute<RowDataPacket[]>(
-        'SELECT id, email, phone FROM users WHERE (phone = ? OR email = ?) AND status = "ACTIVE"',
+        `SELECT id, email, phone, status FROM users WHERE (phone = ? OR email = ?) AND status IN ('ACTIVE', 'SUSPENDED')`,
         [data.phone, data.email]
       );
 
       if (existingActive.length > 0) {
+        if (existingActive[0].status === 'SUSPENDED') {
+          throw new Error('Tài khoản liên kết với Email hoặc SĐT này đã bị khóa. Vui lòng liên hệ quản trị viên.');
+        }
         if (existingActive[0].email === data.email) {
           throw new Error('Địa chỉ Gmail này đã được sử dụng. Vui lòng đăng nhập hoặc sử dụng email khác.');
         }
@@ -65,7 +68,7 @@ export class AuthService {
 
       // Nếu có tài khoản PENDING_ACTIVATION cũ với email/sđt này (chưa xác minh OTP), dọn dẹp để tạo mới
       const [pendingUsers] = await connection.execute<RowDataPacket[]>(
-        'SELECT id FROM users WHERE (phone = ? OR email = ?) AND status = "PENDING_ACTIVATION"',
+        `SELECT id FROM users WHERE (phone = ? OR email = ?) AND status = 'PENDING_ACTIVATION'`,
         [data.phone, data.email]
       );
       for (const pu of pendingUsers) {
@@ -88,36 +91,69 @@ export class AuthService {
       // Sinh mã bệnh nhân duy nhất (VD: BN-2026-XXXX)
       const patientCode = `BN-${new Date().getFullYear()}-${String(userId).padStart(4, '0')}`;
 
-      // Tạo hồ sơ bệnh nhân
-      await connection.execute(
-        `INSERT INTO patients (user_id, patient_code, full_name, gender, dob, phone, email, address)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          userId,
-          patientCode,
-          data.fullName,
-          data.gender || 'OTHER',
-          data.dob || null,
-          data.phone,
-          data.email,
-          data.address || null,
-        ]
+      // Tạo hoặc liên kết hồ sơ bệnh nhân (tránh lỗi trùng SĐT nếu trước đó là khách vãng lai)
+      const [existingPhonePatient] = await connection.execute<RowDataPacket[]>(
+        'SELECT id, user_id FROM patients WHERE phone = ? LIMIT 1',
+        [data.phone]
       );
 
-      // Tạo mã OTP 6 chữ số ngẫu nhiên
+      if (existingPhonePatient.length > 0) {
+        const ep = existingPhonePatient[0];
+        if (ep.user_id && Number(ep.user_id) !== Number(userId)) {
+          throw new Error('Số điện thoại này đã liên kết với một hồ sơ bệnh nhân khác.');
+        }
+        await connection.execute(
+          `UPDATE patients
+           SET user_id = ?, full_name = ?, gender = ?, dob = COALESCE(?, dob),
+               email = COALESCE(?, email), address = COALESCE(?, address), updated_at = NOW()
+           WHERE id = ?`,
+          [
+            userId,
+            data.fullName,
+            data.gender || 'OTHER',
+            data.dob || null,
+            data.email,
+            data.address || null,
+            ep.id,
+          ]
+        );
+      } else {
+        await connection.execute(
+          `INSERT INTO patients (user_id, patient_code, full_name, gender, dob, phone, email, address)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            userId,
+            patientCode,
+            data.fullName,
+            data.gender || 'OTHER',
+            data.dob || null,
+            data.phone,
+            data.email,
+            data.address || null,
+          ]
+        );
+      }
+
+      // Tạo mã OTP 6 chữ số ngẫu nhiên (dùng NOW() phía DB để tránh lệch múi giờ UTC vs +07:00)
       const otp = String(crypto.randomInt(100000, 999999));
-      const expiresAt = new Date(Date.now() + env.OTP_EXPIRES_MINUTES * 60 * 1000);
 
       await connection.execute(
         `INSERT INTO user_tokens (user_id, token, type, expires_at)
-         VALUES (?, ?, 'OTP', ?)`,
-        [userId, otp, expiresAt]
+         VALUES (?, ?, 'OTP', DATE_ADD(NOW(), INTERVAL ? MINUTE))`,
+        [userId, otp, env.OTP_EXPIRES_MINUTES]
       );
 
       await connection.commit();
 
       // Gửi email chứa mã OTP
-      await mailService.sendRegistrationOtp(data.email, data.fullName, otp);
+      const mailResult = await mailService.sendRegistrationOtp(data.email, data.fullName, otp);
+      if (!mailResult.sent && (mailResult.mode === 'failed' || (mailResult.mode === 'console' && env.NODE_ENV === 'production'))) {
+        const err: any = new Error(
+          `Không thể gửi mã OTP tới Gmail ${data.email} (${mailResult.errorMessage || 'chưa cấu hình kênh gửi email'}). Trên Render Free, hãy cấu hình BREVO_API_KEY hoặc RESEND_API_KEY (HTTPS 443) vì Render chặn cổng SMTP 465/587.`
+        );
+        err.statusCode = 503;
+        throw err;
+      }
 
       return {
         userId,
@@ -125,6 +161,7 @@ export class AuthService {
         fullName: data.fullName,
         expiresInMinutes: env.OTP_EXPIRES_MINUTES,
         requiresOtp: true,
+        emailMode: mailResult.mode,
         message: `Mã OTP đã được gửi về Gmail: ${data.email}. Vui lòng kiểm tra hộp thư để xác nhận.`,
       };
     } catch (error) {
@@ -160,9 +197,10 @@ export class AuthService {
         throw new Error('Tài khoản này đã được kích hoạt trước đó. Vui lòng đăng nhập.');
       }
 
-      // Kiểm tra mã OTP trong user_tokens
+      // Kiểm tra mã OTP trong user_tokens (so sánh hạn trực tiếp bằng NOW() của DB)
       const [tokens] = await connection.execute<RowDataPacket[]>(
-        `SELECT id, token, expires_at, used_at
+        `SELECT id, token, expires_at, used_at,
+                CASE WHEN expires_at < NOW() THEN 1 ELSE 0 END AS is_expired
          FROM user_tokens
          WHERE user_id = ? AND token = ? AND type = 'OTP'
          ORDER BY id DESC
@@ -179,7 +217,7 @@ export class AuthService {
         throw new Error('Mã OTP này đã được sử dụng trước đó.');
       }
 
-      if (new Date(tokenRecord.expires_at) < new Date()) {
+      if (Number(tokenRecord.is_expired) === 1) {
         throw new Error('Mã OTP đã hết hạn. Vui lòng nhấn "Gửi lại mã OTP" để nhận mã mới.');
       }
 
@@ -237,20 +275,26 @@ export class AuthService {
     }
 
     // Xóa các mã OTP cũ chưa dùng
-    await pool.execute('DELETE FROM user_tokens WHERE user_id = ? AND type = "OTP"', [user.id]);
+    await pool.execute(`DELETE FROM user_tokens WHERE user_id = ? AND type = 'OTP'`, [user.id]);
 
     // Tạo mã OTP mới
     const otp = String(crypto.randomInt(100000, 999999));
-    const expiresAt = new Date(Date.now() + env.OTP_EXPIRES_MINUTES * 60 * 1000);
 
     await pool.execute(
       `INSERT INTO user_tokens (user_id, token, type, expires_at)
-       VALUES (?, ?, 'OTP', ?)`,
-      [user.id, otp, expiresAt]
+       VALUES (?, ?, 'OTP', DATE_ADD(NOW(), INTERVAL ? MINUTE))`,
+      [user.id, otp, env.OTP_EXPIRES_MINUTES]
     );
 
     // Gửi email
-    await mailService.sendRegistrationOtp(email, user.full_name, otp);
+    const mailResult = await mailService.sendRegistrationOtp(email, user.full_name, otp);
+    if (!mailResult.sent && (mailResult.mode === 'failed' || (mailResult.mode === 'console' && env.NODE_ENV === 'production'))) {
+      const err: any = new Error(
+        `Không thể gửi lại mã OTP tới Gmail ${email} (${mailResult.errorMessage || 'chưa cấu hình kênh gửi email'}).`
+      );
+      err.statusCode = 503;
+      throw err;
+    }
 
     return {
       success: true,

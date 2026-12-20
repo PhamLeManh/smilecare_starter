@@ -3,7 +3,7 @@ import { env, reloadEnv } from '../config/env';
 
 export interface MailSendResult {
   sent: boolean;
-  mode: 'smtp' | 'console' | 'failed';
+  mode: 'brevo' | 'resend' | 'webhook' | 'smtp' | 'console' | 'failed';
   errorMessage?: string;
 }
 
@@ -20,6 +20,23 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function extractSenderParts(fromHeader: string, fallbackEmail?: string): { name: string; email: string } {
+  const match = fromHeader.match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].replace(/["']/g, '').trim() || 'SmileCare Dental Clinic',
+      email: match[2].trim(),
+    };
+  }
+  if (fromHeader.includes('@')) {
+    return { name: 'SmileCare Dental Clinic', email: fromHeader.trim() };
+  }
+  return {
+    name: 'SmileCare Dental Clinic',
+    email: fallbackEmail || 'no-reply@smilecare.vn',
+  };
 }
 
 export class MailService {
@@ -44,6 +61,9 @@ export class MailService {
         host: env.SMTP.SERVICE !== 'gmail' ? env.SMTP.HOST : undefined,
         port: env.SMTP.PORT,
         secure: env.SMTP.PORT === 465,
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
         auth: {
           user: env.SMTP.USER,
           pass: env.SMTP.PASS,
@@ -56,12 +76,119 @@ export class MailService {
     }
   }
 
+  private async dispatchViaBrevo(toEmail: string, subject: string, html: string): Promise<MailSendResult> {
+    const sender = extractSenderParts(env.SMTP.FROM, env.SMTP.USER);
+    const senderEmail = env.SMTP.USER && sender.email === 'no-reply@smilecare.vn' ? env.SMTP.USER : sender.email;
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': env.SMTP.BREVO_API_KEY,
+      },
+      body: JSON.stringify({
+        sender: { name: sender.name, email: senderEmail },
+        to: [{ email: toEmail }],
+        subject,
+        htmlContent: html,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => response.statusText);
+      throw new Error(`Brevo API (${response.status}): ${errText}`);
+    }
+    console.log(`[MailService] Đã gửi email qua Brevo HTTPS API tới ${toEmail}`);
+    return { sent: true, mode: 'brevo' };
+  }
+
+  private async dispatchViaResend(toEmail: string, subject: string, html: string): Promise<MailSendResult> {
+    const fromValue = env.SMTP.FROM.includes('no-reply@smilecare.vn')
+      ? 'SmileCare <onboarding@resend.dev>'
+      : env.SMTP.FROM;
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.SMTP.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromValue,
+        to: [toEmail],
+        subject,
+        html,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => response.statusText);
+      throw new Error(`Resend API (${response.status}): ${errText}`);
+    }
+    console.log(`[MailService] Đã gửi email qua Resend HTTPS API tới ${toEmail}`);
+    return { sent: true, mode: 'resend' };
+  }
+
+  private async dispatchViaWebhook(toEmail: string, subject: string, html: string): Promise<MailSendResult> {
+    const response = await fetch(env.SMTP.WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: toEmail,
+        subject,
+        html,
+        from: env.SMTP.FROM,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => response.statusText);
+      throw new Error(`Mail Webhook (${response.status}): ${errText}`);
+    }
+    console.log(`[MailService] Đã gửi email qua Mail Webhook tới ${toEmail}`);
+    return { sent: true, mode: 'webhook' };
+  }
+
   private async dispatchEmail(toEmail: string, subject: string, html: string, fallbackNote: string): Promise<MailSendResult> {
     this.initTransporter();
 
+    // 1. Ưu tiên HTTPS API (Port 443 - không bị Render Free chặn)
+    if (env.SMTP.BREVO_API_KEY) {
+      try {
+        return await this.dispatchViaBrevo(toEmail, subject, html);
+      } catch (error: any) {
+        console.error('[MailService Brevo Error]:', error.message);
+        if (!this.transporter) {
+          return { sent: false, mode: 'failed', errorMessage: error.message };
+        }
+      }
+    }
+
+    if (env.SMTP.RESEND_API_KEY) {
+      try {
+        return await this.dispatchViaResend(toEmail, subject, html);
+      } catch (error: any) {
+        console.error('[MailService Resend Error]:', error.message);
+        if (!this.transporter) {
+          return { sent: false, mode: 'failed', errorMessage: error.message };
+        }
+      }
+    }
+
+    if (env.SMTP.WEBHOOK_URL) {
+      try {
+        return await this.dispatchViaWebhook(toEmail, subject, html);
+      } catch (error: any) {
+        console.error('[MailService Webhook Error]:', error.message);
+        if (!this.transporter) {
+          return { sent: false, mode: 'failed', errorMessage: error.message };
+        }
+      }
+    }
+
+    // 2. Fallback qua SMTP (cổng 587/465 với timeout ngắn 8-10s để không treo HTTP)
     if (!this.transporter) {
-      console.log(`[MailService] Chưa cấu hình SMTP_USER / SMTP_PASS trong file .env. ${fallbackNote}`);
-      return { sent: false, mode: 'console', errorMessage: 'Chưa cấu hình SMTP_USER / SMTP_PASS trong file .env' };
+      console.log(`[MailService] Chưa cấu hình kênh gửi email (BREVO_API_KEY / RESEND_API_KEY / SMTP_USER). ${fallbackNote}`);
+      return { sent: false, mode: 'console', errorMessage: 'Chưa cấu hình kênh gửi email' };
     }
 
     try {
@@ -83,7 +210,7 @@ export class MailService {
   /**
    * Gửi mã OTP xác nhận đăng ký tài khoản bệnh nhân qua Gmail
    */
-  async sendRegistrationOtp(toEmail: string, fullName: string, otp: string): Promise<boolean> {
+  async sendRegistrationOtp(toEmail: string, fullName: string, otp: string): Promise<MailSendResult> {
     const safeName = escapeHtml(fullName);
     const subject = `[SmileCare] Mã xác nhận đăng ký tài khoản: ${otp}`;
     const html = `
@@ -130,7 +257,7 @@ export class MailService {
     console.log(`======================================================\n`);
 
     const result = await this.dispatchEmail(toEmail, subject, html, `Sử dụng mã OTP từ console: ${otp}`);
-    return result.mode === 'console' ? true : result.sent;
+    return result;
   }
 
   /**
