@@ -70,7 +70,28 @@ app.use('/api/odontograms', odontogramRoutes);
 app.use('/api/treatment-plans', treatmentPlanRoutes);
 app.use('/api/invoices', invoiceRoutes);
 
-// ─── Catch-all 404 Handler ────────────────────────────────────────────────────
+// ─── Serve Static Frontend (client/dist) ──────────────────────────────────────
+const clientDist = path.resolve(__dirname, '..', '..', 'client', 'dist');
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+
+  // SPA fallback: mọi GET không phải /api, /uploads, /health → trả index.html
+  app.use((req: Request, res: Response, next) => {
+    if (
+      req.method === 'GET' &&
+      !req.path.startsWith('/api') &&
+      !req.path.startsWith('/uploads') &&
+      req.path !== '/health'
+    ) {
+      return res.sendFile(path.join(clientDist, 'index.html'));
+    }
+    next();
+  });
+} else {
+  console.warn(`[Static Warning] Không tìm thấy thư mục client/dist tại: ${clientDist}`);
+}
+
+// ─── Catch-all 404 Handler (chỉ cho API) ──────────────────────────────────────
 app.use((req: Request, res: Response) => {
   res.status(404).json({
     success: false,
