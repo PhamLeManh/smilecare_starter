@@ -9,6 +9,7 @@ import {
   CreditCard,
   X,
   AlertCircle,
+  BellRing,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { apiRequest } from '../../services/api';
@@ -29,7 +30,7 @@ export const BillingInvoicesPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Modal chi tiết + QR + Thu tiền
+  // Modal chi tiết + QR + Thu tiền một phần
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [payAmount, setPayAmount] = useState<number>(0);
   const [payMethod, setPayMethod] = useState<'TRANSFER' | 'CASH' | 'CARD' | 'INSURANCE'>('TRANSFER');
@@ -37,9 +38,15 @@ export const BillingInvoicesPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [sendingEmailId, setSendingEmailId] = useState<number | null>(null);
 
+  // Modal xác nhận 1 chạm "Đã thanh toán" khi lễ tân nhận được tiền
+  const [confirmPaidTarget, setConfirmPaidTarget] = useState<any | null>(null);
+  const [confirmMethod, setConfirmMethod] = useState<'TRANSFER' | 'CASH' | 'CARD' | 'INSURANCE'>('TRANSFER');
+  const [confirmRefCode, setConfirmRefCode] = useState('');
+  const [confirmingPaid, setConfirmingPaid] = useState(false);
+
   const showToast = (type: 'success' | 'error', text: string) => {
     setBanner({ type, text });
-    setTimeout(() => setBanner(null), 4500);
+    setTimeout(() => setBanner(null), 5000);
   };
 
   const fetchInvoices = useCallback(async () => {
@@ -67,9 +74,41 @@ export const BillingInvoicesPage: React.FC = () => {
       const remaining = Math.max(0, Number(detail.total_amount || 0) - Number(detail.paid_amount || 0));
       setPayAmount(remaining);
       setPayMethod('TRANSFER');
-      setPayRefCode('');
+      setPayRefCode(detail.transfer_reported_ref || '');
     } catch (err: any) {
       showToast('error', err.message || 'Không thể tải chi tiết hóa đơn');
+    }
+  };
+
+  const openConfirmPaidModal = (inv: any) => {
+    setConfirmPaidTarget(inv);
+    setConfirmMethod('TRANSFER');
+    setConfirmRefCode(inv.transfer_reported_ref || '');
+  };
+
+  const handleConfirmPaidSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!confirmPaidTarget) return;
+    setConfirmingPaid(true);
+    try {
+      const updated = await apiRequest<any>(`/invoices/${confirmPaidTarget.id}/confirm-paid`, {
+        method: 'POST',
+        body: JSON.stringify({
+          method: confirmMethod,
+          referenceCode: confirmRefCode.trim() || undefined,
+        }),
+      });
+      setConfirmPaidTarget(null);
+      if (selectedInvoice && Number(selectedInvoice.id) === Number(updated.id)) {
+        setSelectedInvoice(updated);
+      }
+      await fetchInvoices();
+      const mailNote = updated?.emailNotification?.message ? ` (${updated.emailNotification.message})` : '';
+      showToast('success', `Đã xác nhận hóa đơn ${updated.invoice_number} ĐÃ THANH TOÁN!${mailNote}`);
+    } catch (err: any) {
+      showToast('error', err.message || 'Không thể xác nhận đã thanh toán');
+    } finally {
+      setConfirmingPaid(false);
     }
   };
 
@@ -111,8 +150,16 @@ export const BillingInvoicesPage: React.FC = () => {
     }
   };
 
+  const reportedTransferCount = invoices.filter(
+    (i) => i.transfer_reported_at && (i.status === 'PENDING' || i.status === 'PARTIAL')
+  ).length;
+
   const filtered = invoices.filter((inv) => {
-    if (statusFilter !== 'ALL' && inv.status !== statusFilter) return false;
+    if (statusFilter === 'REPORTED') {
+      if (!(inv.transfer_reported_at && (inv.status === 'PENDING' || inv.status === 'PARTIAL'))) return false;
+    } else if (statusFilter !== 'ALL' && inv.status !== statusFilter) {
+      return false;
+    }
     if (!searchTerm.trim()) return true;
     const q = searchTerm.toLowerCase();
     return (
@@ -139,7 +186,7 @@ export const BillingInvoicesPage: React.FC = () => {
             Thu Ngân &amp; Hóa Đơn Thanh Toán
           </h1>
           <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-            Quản lý hóa đơn tự động từ bệnh án, hiển thị mã VietQR tại quầy, thu tiền &amp; gửi hóa đơn về Gmail bệnh nhân
+            Kiểm tra chuyển khoản VietQR, bấm <strong>Đã Thanh Toán</strong> khi nhận được tiền &amp; gửi biên nhận Gmail cho bệnh nhân
           </p>
         </div>
 
@@ -149,25 +196,32 @@ export const BillingInvoicesPage: React.FC = () => {
       </div>
 
       {/* Thống kê nhanh */}
-      <div className="grid grid-cols-3 gap-6" style={{ marginBottom: '1.5rem' }}>
+      <div className="grid grid-cols-4 gap-4" style={{ marginBottom: '1.5rem' }}>
+        <div className="glass-panel" style={{ padding: '1.25rem' }}>
+          <div style={{ fontSize: '0.84rem', color: '#64748b', fontWeight: 600 }}>Khách báo đã CK</div>
+          <div style={{ fontSize: '2rem', fontWeight: 800, color: reportedTransferCount > 0 ? '#ea580c' : '#64748b', margin: '0.25rem 0' }}>
+            {reportedTransferCount}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Chờ lễ tân kiểm tra nhận tiền</div>
+        </div>
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <div style={{ fontSize: '0.84rem', color: '#64748b', fontWeight: 600 }}>Hóa đơn chờ thu</div>
           <div style={{ fontSize: '2rem', fontWeight: 800, color: '#d97706', margin: '0.25rem 0' }}>{pendingCount}</div>
-          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Đang chờ thanh toán / một phần</div>
+          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Chờ thanh toán / một phần</div>
         </div>
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <div style={{ fontSize: '0.84rem', color: '#64748b', fontWeight: 600 }}>Công nợ cần thu</div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0284c7', margin: '0.25rem 0' }}>
+          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0284c7', margin: '0.25rem 0' }}>
             {formatCurrencyVND(outstandingTotal)}
           </div>
           <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Số tiền còn lại trên hóa đơn</div>
         </div>
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <div style={{ fontSize: '0.84rem', color: '#64748b', fontWeight: 600 }}>Đã thu thực tế</div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, color: '#10b981', margin: '0.25rem 0' }}>
+          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#10b981', margin: '0.25rem 0' }}>
             {formatCurrencyVND(collectedTotal)}
           </div>
-          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Tổng các hóa đơn hiện có</div>
+          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Tổng các hóa đơn đã thu</div>
         </div>
       </div>
 
@@ -206,6 +260,7 @@ export const BillingInvoicesPage: React.FC = () => {
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
           {[
             { id: 'ALL', label: `Tất cả (${invoices.length})` },
+            { id: 'REPORTED', label: `Báo đã CK (${reportedTransferCount})` },
             { id: 'PENDING', label: 'Chờ thanh toán' },
             { id: 'PARTIAL', label: 'Một phần' },
             { id: 'PAID', label: 'Đã thu đủ' },
@@ -252,8 +307,15 @@ export const BillingInvoicesPage: React.FC = () => {
               {filtered.map((inv) => {
                 const meta = STATUS_META[inv.status] || STATUS_META.PENDING;
                 const remaining = Math.max(0, Number(inv.total_amount || 0) - Number(inv.paid_amount || 0));
+                const isTransferReported = Boolean(inv.transfer_reported_at && remaining > 0);
                 return (
-                  <tr key={inv.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <tr
+                    key={inv.id}
+                    style={{
+                      borderBottom: '1px solid #f1f5f9',
+                      background: isTransferReported ? '#fffbeb' : 'transparent',
+                    }}
+                  >
                     <td style={{ padding: '0.9rem', fontWeight: 800, color: '#0d9488', whiteSpace: 'nowrap' }}>
                       {inv.invoice_number}
                       <div style={{ fontSize: '0.74rem', fontWeight: 500, color: '#64748b' }}>
@@ -278,17 +340,46 @@ export const BillingInvoicesPage: React.FC = () => {
                       </div>
                     </td>
                     <td style={{ padding: '0.9rem' }}>
-                      <span className={`badge ${meta.badge}`}>{meta.label}</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', alignItems: 'flex-start' }}>
+                        <span className={`badge ${meta.badge}`}>{meta.label}</span>
+                        {isTransferReported && (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              color: '#c2410c',
+                              background: '#ffedd5',
+                              padding: '0.18rem 0.45rem',
+                              borderRadius: '4px',
+                            }}
+                          >
+                            <BellRing size={12} /> Khách báo đã CK{inv.transfer_reported_ref ? ` (${inv.transfer_reported_ref})` : ''}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td style={{ padding: '0.9rem', textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {remaining > 0 && inv.status !== 'CANCELLED' && (
+                          <button
+                            type="button"
+                            onClick={() => openConfirmPaidModal(inv)}
+                            className="btn btn-primary"
+                            style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem', background: '#059669' }}
+                          >
+                            <CheckCircle2 size={14} /> Đã Thanh Toán
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => openInvoiceDetail(inv)}
-                          className="btn btn-primary"
+                          className="btn btn-secondary"
                           style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem' }}
                         >
-                          <QrCode size={14} /> {remaining > 0 ? 'QR & Thu Tiền' : 'Xem Chi Tiết'}
+                          <QrCode size={14} /> {remaining > 0 ? 'QR & Chi Tiết' : 'Xem Chi Tiết'}
                         </button>
                         <button
                           type="button"
@@ -310,7 +401,85 @@ export const BillingInvoicesPage: React.FC = () => {
         )}
       </div>
 
-      {/* Modal chi tiết hóa đơn + Ảnh VietQR + Thu tiền */}
+      {/* Modal 1 chạm xác nhận Đã nhận tiền -> Đã Thanh Toán */}
+      {confirmPaidTarget && (
+        <div className="modal-overlay">
+          <div className="glass-panel modal-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                Xác Nhận Đã Nhận Tiền — {confirmPaidTarget.invoice_number}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setConfirmPaidTarget(null)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ padding: '0.85rem 1rem', borderRadius: '8px', background: '#f0fdfa', border: '1px solid #99f6e4', marginBottom: '1rem', fontSize: '0.88rem' }}>
+              <div>Bệnh nhân: <strong>{confirmPaidTarget.patient_name}</strong> ({confirmPaidTarget.patient_code})</div>
+              <div style={{ marginTop: '0.25rem' }}>
+                Số tiền xác nhận đã nhận đủ:{' '}
+                <strong style={{ color: '#0d9488', fontSize: '1.05rem' }}>
+                  {formatCurrencyVND(
+                    Math.max(0, Number(confirmPaidTarget.total_amount || 0) - Number(confirmPaidTarget.paid_amount || 0))
+                  )}
+                </strong>
+              </div>
+              {confirmPaidTarget.transfer_reported_at && (
+                <div style={{ marginTop: '0.35rem', color: '#c2410c', fontSize: '0.8rem', fontWeight: 700 }}>
+                  Khách đã báo chuyển khoản lúc {String(confirmPaidTarget.transfer_reported_at).slice(0, 16)}
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleConfirmPaidSubmit}>
+              <div className="form-group">
+                <label className="form-label">Hình thức nhận tiền</label>
+                <select
+                  className="form-select"
+                  value={confirmMethod}
+                  onChange={(e) => setConfirmMethod(e.target.value as any)}
+                >
+                  <option value="TRANSFER">Chuyển khoản ngân hàng / VietQR</option>
+                  <option value="CASH">Tiền mặt tại quầy</option>
+                  <option value="CARD">Quẹt thẻ POS</option>
+                  <option value="INSURANCE">Bảo hiểm</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Mã giao dịch ngân hàng / Ghi chú (tùy chọn)</label>
+                <input
+                  className="form-input"
+                  placeholder="VD: FT26355... hoặc Tiền mặt quầy 1"
+                  value={confirmRefCode}
+                  onChange={(e) => setConfirmRefCode(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1rem' }}>
+                <button type="button" onClick={() => setConfirmPaidTarget(null)} className="btn btn-secondary">
+                  Chưa nhận được
+                </button>
+                <button
+                  type="submit"
+                  disabled={confirmingPaid}
+                  className="btn btn-primary"
+                  style={{ background: '#059669' }}
+                >
+                  <CheckCircle2 size={16} />
+                  {confirmingPaid ? 'Đang xác nhận...' : 'Đã Nhận Tiền — Đã Thanh Toán'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal chi tiết hóa đơn + Ảnh VietQR + Thu từng phần */}
       {selectedInvoice && (
         <div className="modal-overlay">
           <div className="glass-panel modal-card" style={{ maxWidth: '720px' }}>
@@ -383,7 +552,7 @@ export const BillingInvoicesPage: React.FC = () => {
                 {selectedInvoice.status !== 'PAID' && selectedInvoice.status !== 'CANCELLED' && (
                   <form onSubmit={handleRecordPayment} style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
                     <h4 style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <CreditCard size={15} color="#0d9488" /> Xác Nhận Thu Tiền ({user?.roleName || user?.role})
+                      <CreditCard size={15} color="#0d9488" /> Thu Tiền ({user?.roleName || user?.role})
                     </h4>
                     <div className="form-group" style={{ marginBottom: '0.65rem' }}>
                       <label className="form-label" style={{ fontSize: '0.78rem' }}>Số tiền thu (VNĐ)</label>
@@ -420,9 +589,19 @@ export const BillingInvoicesPage: React.FC = () => {
                         />
                       </div>
                     </div>
-                    <button type="submit" disabled={submitting} className="btn btn-primary" style={{ width: '100%' }}>
-                      <CheckCircle2 size={15} /> {submitting ? 'Đang xử lý...' : 'Xác Nhận Đã Thanh Toán'}
-                    </button>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <button type="submit" disabled={submitting} className="btn btn-primary" style={{ width: '100%' }}>
+                        <CheckCircle2 size={15} /> {submitting ? 'Đang xử lý...' : 'Ghi Nhận Đã Thanh Toán'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openConfirmPaidModal(selectedInvoice)}
+                        className="btn btn-secondary"
+                        style={{ width: '100%', color: '#059669', borderColor: '#6ee7b7' }}
+                      >
+                        Đã Nhận Đủ Tiền → Xác Nhận PAID Ngay
+                      </button>
+                    </div>
                   </form>
                 )}
               </div>

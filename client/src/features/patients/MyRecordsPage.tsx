@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import {
   FileText,
@@ -9,6 +9,7 @@ import {
   Pill,
   CheckCircle2,
   Clock,
+  RefreshCw,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import { formatCurrencyVND, getConditionMeta } from '../treatments/clinicalConstants';
@@ -21,58 +22,106 @@ export const MyRecordsPage: React.FC = () => {
   const [teeth, setTeeth] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [reportingInvoiceId, setReportingInvoiceId] = useState<number | null>(null);
+  const [transferRefs, setTransferRefs] = useState<Record<number, string>>({});
+  const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const fetchMyRecords = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [encRes, planRes, odoRes, invRes] = await Promise.allSettled([
+        apiRequest<any>('/encounters/my?limit=50'),
+        apiRequest<any>('/treatment-plans/my'),
+        apiRequest<any>('/odontograms/my'),
+        apiRequest<any>('/invoices/my?limit=50'),
+      ]);
+
+      if (encRes.status === 'fulfilled') {
+        const list = Array.isArray(encRes.value?.data) ? encRes.value.data : Array.isArray(encRes.value) ? encRes.value : [];
+        setEncounters(list);
+      } else {
+        setEncounters([]);
+      }
+
+      if (planRes.status === 'fulfilled') {
+        setTreatmentPlans(Array.isArray(planRes.value) ? planRes.value : planRes.value?.data || []);
+      } else {
+        setTreatmentPlans([]);
+      }
+
+      if (odoRes.status === 'fulfilled') {
+        setTeeth((odoRes.value?.latestTeeth || []).filter((t: any) => t.condition_code !== 'HEALTHY'));
+      } else {
+        setTeeth([]);
+      }
+
+      if (invRes.status === 'fulfilled') {
+        const list = Array.isArray(invRes.value?.data) ? invRes.value.data : Array.isArray(invRes.value) ? invRes.value : [];
+        setInvoices(list);
+      } else {
+        setInvoices([]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchMyRecords = async () => {
-      setLoading(true);
-      try {
-        const [encRes, planRes, odoRes, invRes] = await Promise.allSettled([
-          apiRequest<any>('/encounters/my?limit=50'),
-          apiRequest<any>('/treatment-plans/my'),
-          apiRequest<any>('/odontograms/my'),
-          apiRequest<any>('/invoices/my?limit=50'),
-        ]);
-
-        if (encRes.status === 'fulfilled') {
-          const list = Array.isArray(encRes.value?.data) ? encRes.value.data : Array.isArray(encRes.value) ? encRes.value : [];
-          setEncounters(list);
-        } else {
-          setEncounters([]);
-        }
-
-        if (planRes.status === 'fulfilled') {
-          setTreatmentPlans(Array.isArray(planRes.value) ? planRes.value : planRes.value?.data || []);
-        } else {
-          setTreatmentPlans([]);
-        }
-
-        if (odoRes.status === 'fulfilled') {
-          setTeeth((odoRes.value?.latestTeeth || []).filter((t: any) => t.condition_code !== 'HEALTHY'));
-        } else {
-          setTeeth([]);
-        }
-
-        if (invRes.status === 'fulfilled') {
-          const list = Array.isArray(invRes.value?.data) ? invRes.value.data : Array.isArray(invRes.value) ? invRes.value : [];
-          setInvoices(list);
-        } else {
-          setInvoices([]);
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchMyRecords();
-  }, []);
+  }, [fetchMyRecords]);
+
+  const handleReportTransfer = async (invoiceId: number) => {
+    setReportingInvoiceId(invoiceId);
+    try {
+      await apiRequest(`/invoices/${invoiceId}/report-transfer`, {
+        method: 'POST',
+        body: JSON.stringify({ referenceCode: transferRefs[invoiceId] || undefined }),
+      });
+      await fetchMyRecords();
+      setBanner({
+        type: 'success',
+        text: 'Đã gửi thông báo chuyển khoản! Lễ tân sẽ kiểm tra giao dịch và xác nhận Đã thanh toán ngay.',
+      });
+      setTimeout(() => setBanner(null), 5000);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message || 'Không thể gửi thông báo chuyển khoản' });
+      setTimeout(() => setBanner(null), 4000);
+    } finally {
+      setReportingInvoiceId(null);
+    }
+  };
 
   return (
     <div className="container" style={{ padding: '3.5rem 1.5rem', maxWidth: '1000px' }}>
       <div style={{ marginBottom: '2rem' }}>
-        <h1 style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a' }}>Hồ Sơ Y Tế &amp; Hóa Đơn Của Tôi</h1>
-        <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-          Mã bệnh nhân: <strong style={{ color: '#0d9488' }}>{user?.patient?.patient_code || 'Chưa cấp'}</strong> • Bệnh nhân: <strong>{user?.fullName || 'Bệnh nhân'}</strong>
-        </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a' }}>Hồ Sơ Y Tế &amp; Hóa Đơn Của Tôi</h1>
+            <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+              Mã bệnh nhân: <strong style={{ color: '#0d9488' }}>{user?.patient?.patient_code || 'Chưa cấp'}</strong> • Bệnh nhân: <strong>{user?.fullName || 'Bệnh nhân'}</strong>
+            </p>
+          </div>
+          <button type="button" onClick={fetchMyRecords} className="btn btn-secondary" style={{ fontSize: '0.85rem' }}>
+            <RefreshCw size={15} /> Làm Mới
+          </button>
+        </div>
+
+        {banner && (
+          <div
+            style={{
+              marginTop: '1rem',
+              padding: '0.85rem 1rem',
+              borderRadius: '8px',
+              background: banner.type === 'success' ? '#ecfdf5' : '#fef2f2',
+              color: banner.type === 'success' ? '#065f46' : '#991b1b',
+              border: `1px solid ${banner.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+              fontSize: '0.88rem',
+              fontWeight: 600,
+            }}
+          >
+            {banner.text}
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: '0.6rem', marginTop: '1.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
           {[
@@ -420,9 +469,37 @@ export const MyRecordsPage: React.FC = () => {
                           alt={`Mã VietQR thanh toán hóa đơn ${inv.invoice_number}`}
                           style={{ width: '190px', maxWidth: '100%', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#ffffff', padding: '6px', margin: '0 auto' }}
                         />
-                        <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.5rem' }}>
+                        <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.5rem', marginBottom: '0.75rem' }}>
                           Hệ thống cũng đã gửi bản sao hóa đơn &amp; mã QR này về Gmail của bạn.
                         </div>
+
+                        {inv.transfer_reported_at ? (
+                          <div style={{ padding: '0.6rem 0.75rem', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', fontSize: '0.78rem', fontWeight: 700 }}>
+                            ⏳ Đã báo chuyển khoản lúc {String(inv.transfer_reported_at).slice(0, 16)}
+                            {inv.transfer_reported_ref ? ` (${inv.transfer_reported_ref})` : ''} — Chờ lễ tân xác nhận nhận tiền
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                            <input
+                              type="text"
+                              className="form-input"
+                              style={{ fontSize: '0.78rem', padding: '0.45rem 0.65rem' }}
+                              placeholder="Mã giao dịch / Ngân hàng CK (nếu có)"
+                              value={transferRefs[inv.id] || ''}
+                              onChange={(e) => setTransferRefs((prev) => ({ ...prev, [inv.id]: e.target.value }))}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleReportTransfer(inv.id)}
+                              disabled={reportingInvoiceId === inv.id}
+                              className="btn btn-primary"
+                              style={{ width: '100%', fontSize: '0.82rem', padding: '0.5rem 0.8rem' }}
+                            >
+                              <CheckCircle2 size={15} />
+                              {reportingInvoiceId === inv.id ? 'Đang báo lễ tân...' : 'Tôi Đã Chuyển Khoản Xong'}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

@@ -141,6 +141,49 @@ export class InvoiceController {
     }
   }
 
+  // POST /api/invoices/:id/report-transfer — Bệnh nhân báo đã chuyển khoản VietQR
+  async reportTransfer(req: Request, res: Response): Promise<any> {
+    try {
+      const invoiceId = parseInt(req.params.id, 10);
+      if (isNaN(invoiceId) || invoiceId <= 0) {
+        return sendError(res, 'ID hóa đơn không hợp lệ', 400);
+      }
+      const result = await invoiceService.reportTransferByPatient(
+        invoiceId,
+        req.user!.id,
+        req.body?.referenceCode
+      );
+      return sendSuccess(res, result, 'Đã gửi thông báo chuyển khoản tới Lễ tân để kiểm tra & xác nhận');
+    } catch (err: any) {
+      return sendError(res, err.message, err.statusCode || 400);
+    }
+  }
+
+  // POST /api/invoices/:id/confirm-paid — Lễ tân / Admin xác nhận đã nhận tiền -> Đã thanh toán
+  async confirmPaid(req: Request, res: Response): Promise<any> {
+    try {
+      const invoiceId = parseInt(req.params.id, 10);
+      if (isNaN(invoiceId) || invoiceId <= 0) {
+        return sendError(res, 'ID hóa đơn không hợp lệ', 400);
+      }
+      const method = req.body?.method;
+      const validMethods = ['CASH', 'CARD', 'TRANSFER', 'INSURANCE'];
+      if (method && !validMethods.includes(method)) {
+        return sendError(res, `Phương thức thanh toán phải là: ${validMethods.join(', ')}`, 400);
+      }
+
+      const result: any = await invoiceService.confirmFullPayment(invoiceId, req.user!.id, {
+        method,
+        referenceCode: req.body?.referenceCode,
+        notes: req.body?.notes,
+      });
+      const mailNote = result?.emailNotification?.sent ? ' và đã gửi biên nhận về Gmail bệnh nhân' : '';
+      return sendSuccess(res, result, `Đã xác nhận hóa đơn ĐÃ THANH TOÁN${mailNote}`);
+    } catch (err: any) {
+      return sendError(res, err.message, err.statusCode || 400);
+    }
+  }
+
   // DELETE /api/invoices/:id — Hủy hóa đơn
   async cancelInvoice(req: Request, res: Response): Promise<any> {
     try {

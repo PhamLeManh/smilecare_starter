@@ -330,7 +330,8 @@ export class InvoiceService {
 
     const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT i.id, i.encounter_id, i.patient_id, i.invoice_number, i.subtotal, i.discount_amount,
-              i.discount_note, i.tax_amount, i.total_amount, i.status, i.paid_amount, i.paid_at, i.created_at,
+              i.discount_note, i.tax_amount, i.total_amount, i.status, i.paid_amount, i.paid_at,
+              i.transfer_reported_at, i.transfer_reported_ref, i.created_at,
               p.patient_code, p.full_name as patient_name, p.phone as patient_phone,
               COALESCE(NULLIF(TRIM(p.email), ''), NULLIF(TRIM(up.email), '')) AS patient_email,
               e.diagnosis, ud.full_name AS dentist_name
@@ -341,7 +342,10 @@ export class InvoiceService {
        LEFT JOIN dentists d ON e.dentist_id = d.id
        LEFT JOIN users ud ON d.user_id = ud.id
        ${where}
-       ORDER BY FIELD(i.status, 'PENDING', 'PARTIAL', 'PAID', 'CANCELLED'), i.created_at DESC
+       ORDER BY
+         CASE WHEN i.transfer_reported_at IS NOT NULL AND i.status IN ('PENDING', 'PARTIAL') THEN 0 ELSE 1 END ASC,
+         FIELD(i.status, 'PENDING', 'PARTIAL', 'PAID', 'CANCELLED'),
+         i.created_at DESC
        LIMIT ? OFFSET ?`,
       [...args, limit, offset]
     );
@@ -432,6 +436,17 @@ export class InvoiceService {
         [newPaidAmount, newStatus, invoiceId]
       );
 
+      await connection.execute(
+        `INSERT INTO audit_logs (user_id, action, entity_name, entity_id, new_values)
+         VALUES (?, ?, 'invoices', ?, ?)`,
+        [
+          data.receivedByUserId,
+          newStatus === 'PAID' ? 'PAYMENT_CONFIRMED' : 'PAYMENT_RECORDED',
+          invoiceId,
+          JSON.stringify({ amount: data.amount, method: data.method, status: newStatus, referenceCode: data.referenceCode || null }),
+        ]
+      );
+
       await connection.commit();
       const updated = await this.getInvoiceById(invoiceId);
       if (newStatus === 'PAID') {
@@ -439,6 +454,133 @@ export class InvoiceService {
         return { ...updated, emailNotification };
       }
       return updated;
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
+  }
+
+  // 5.1 BỆNH NHÂN BÁO ĐÃ CHUYỂN KHOẢN (Chờ lễ tân kiểm tra tiền & xác nhận)
+  async reportTransferByPatient(invoiceId: number, userId: number, referenceCode?: string) {
+    const [patRows] = await pool.execute<RowDataPacket[]>(
+      'SELECT id FROM patients WHERE user_id = ? LIMIT 1',
+      [userId]
+    );
+    if (patRows.length === 0) {
+      throw new Error('Không tìm thấy hồ sơ bệnh nhân');
+    }
+
+    const [invRows] = await pool.execute<RowDataPacket[]>(
+      'SELECT id, patient_id, invoice_number, status FROM invoices WHERE id = ? LIMIT 1',
+      [invoiceId]
+    );
+    if (invRows.length === 0) {
+      throw new Error('Hóa đơn không tồn tại');
+    }
+    if (Number(invRows[0].patient_id) !== Number(patRows[0].id)) {
+      const err: any = new Error('Bạn không có quyền thao tác hóa đơn của bệnh nhân khác');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (invRows[0].status === 'PAID') {
+      throw new Error('Hóa đơn này đã được xác nhận thanh toán đầy đủ rồi');
+    }
+    if (invRows[0].status === 'CANCELLED') {
+      throw new Error('Hóa đơn đã bị hủy');
+    }
+
+    const ref = referenceCode ? referenceCode.trim().slice(0, 100) : null;
+    await pool.execute(
+      `UPDATE invoices
+       SET transfer_reported_at = NOW(),
+           transfer_reported_ref = COALESCE(?, transfer_reported_ref),
+           updated_at = NOW()
+       WHERE id = ?`,
+      [ref, invoiceId]
+    );
+
+    await pool.execute(
+      `INSERT INTO audit_logs (user_id, action, entity_name, entity_id, new_values)
+       VALUES (?, 'PATIENT_REPORTED_TRANSFER', 'invoices', ?, ?)`,
+      [userId, invoiceId, JSON.stringify({ invoiceNumber: invRows[0].invoice_number, referenceCode: ref })]
+    );
+
+    return this.getInvoiceById(invoiceId);
+  }
+
+  // 5.2 LỄ TÂN / ADMIN XÁC NHẬN ĐÃ NHẬN TIỀN & ĐÁNH DẤU ĐÃ THANH TOÁN (TOÀN BỘ SỐ DƯ)
+  async confirmFullPayment(
+    invoiceId: number,
+    receivedByUserId: number,
+    data: {
+      method?: 'CASH' | 'CARD' | 'TRANSFER' | 'INSURANCE';
+      referenceCode?: string;
+      notes?: string;
+    } = {}
+  ) {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+
+      const [invRows] = await connection.execute<RowDataPacket[]>(
+        `SELECT id, invoice_number, encounter_id, total_amount, paid_amount, status, transfer_reported_ref
+         FROM invoices
+         WHERE id = ?
+         FOR UPDATE`,
+        [invoiceId]
+      );
+      if (invRows.length === 0) throw new Error('Hóa đơn không tồn tại');
+
+      const inv = invRows[0];
+      if (inv.status === 'PAID') throw new Error('Hóa đơn này đã ở trạng thái Đã thanh toán');
+      if (inv.status === 'CANCELLED') throw new Error('Hóa đơn đã bị hủy, không thể xác nhận thanh toán');
+
+      const totalAmount = parseFloat(inv.total_amount || 0);
+      const paidAmount = parseFloat(inv.paid_amount || 0);
+      const remaining = Math.max(0, totalAmount - paidAmount);
+      const method = data.method || 'TRANSFER';
+      const referenceCode = data.referenceCode?.trim() || inv.transfer_reported_ref || null;
+      const notes = data.notes?.trim() || 'Lễ tân xác nhận đã nhận đủ thanh toán';
+
+      if (remaining > 0.01) {
+        await connection.execute(
+          `INSERT INTO payments (invoice_id, amount, method, reference_code, received_by, payment_date, notes)
+           VALUES (?, ?, ?, ?, ?, NOW(), ?)`,
+          [invoiceId, remaining, method, referenceCode, receivedByUserId, notes]
+        );
+      }
+
+      await connection.execute(
+        `UPDATE invoices
+         SET paid_amount = total_amount,
+             status = 'PAID',
+             paid_at = NOW(),
+             updated_at = NOW()
+         WHERE id = ?`,
+        [invoiceId]
+      );
+
+      await connection.execute(
+        `INSERT INTO audit_logs (user_id, action, entity_name, entity_id, new_values)
+         VALUES (?, 'PAYMENT_CONFIRMED', 'invoices', ?, ?)`,
+        [
+          receivedByUserId,
+          invoiceId,
+          JSON.stringify({
+            invoiceNumber: inv.invoice_number,
+            amountConfirmed: remaining,
+            method,
+            referenceCode,
+          }),
+        ]
+      );
+
+      await connection.commit();
+      const updated = await this.getInvoiceById(invoiceId);
+      const emailNotification = await this.sendInvoiceEmailNotification(invoiceId);
+      return { ...updated, emailNotification };
     } catch (err) {
       await connection.rollback();
       throw err;

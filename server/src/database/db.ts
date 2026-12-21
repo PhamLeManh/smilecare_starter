@@ -130,7 +130,24 @@ export async function ensureClinicalTables(): Promise<void> {
     await pool.execute(`
       ALTER TABLE odontograms MODIFY COLUMN encounter_id BIGINT NULL
     `);
+
+    // Bổ sung cột ghi nhận bệnh nhân báo đã chuyển khoản VietQR (trên invoices) nếu chưa có
+    const [reportedCol] = await pool.execute<any[]>(
+      `SELECT COUNT(*) AS cnt FROM information_schema.columns
+       WHERE table_schema = DATABASE() AND table_name = 'invoices' AND column_name = 'transfer_reported_at'`
+    );
+    if (Number(reportedCol[0]?.cnt || 0) === 0) {
+      await pool.execute(`ALTER TABLE invoices ADD COLUMN transfer_reported_at DATETIME NULL`);
+    }
+
+    const [reportedRefCol] = await pool.execute<any[]>(
+      `SELECT COUNT(*) AS cnt FROM information_schema.columns
+       WHERE table_schema = DATABASE() AND table_name = 'invoices' AND column_name = 'transfer_reported_ref'`
+    );
+    if (Number(reportedRefCol[0]?.cnt || 0) === 0) {
+      await pool.execute(`ALTER TABLE invoices ADD COLUMN transfer_reported_ref VARCHAR(100) NULL`);
+    }
   } catch (error: any) {
-    console.warn(`[Database Warning] Không thể đồng bộ bảng lâm sàng (odontograms / treatment_plans): ${error.message}`);
+    console.warn(`[Database Warning] Không thể đồng bộ bảng lâm sàng (odontograms / treatment_plans / invoices): ${error.message}`);
   }
 }

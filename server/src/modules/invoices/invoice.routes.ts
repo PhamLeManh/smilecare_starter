@@ -35,9 +35,17 @@ router.patch('/:id/discount', authenticateJWT, authorizeRoles('ADMIN'), (req, re
   invoiceController.applyDiscount(req, res)
 );
 
-// ─── GHI NHẬN THANH TOÁN (Lễ tân, Admin) ────────────────────────────────────
+// ─── BỆNH NHÂN BÁO ĐÃ CHUYỂN KHOẢN VIETQR ─────────────────────────────────────
+router.post('/:id/report-transfer', authenticateJWT, authorizeRoles('PATIENT'), (req, res) =>
+  invoiceController.reportTransfer(req, res)
+);
+
+// ─── GHI NHẬN THANH TOÁN & XÁC NHẬN ĐÃ THANH TOÁN (Lễ tân, Admin) ─────────────
 router.post('/:id/payments', authenticateJWT, authorizeRoles('RECEPTIONIST', 'ADMIN'), (req, res) =>
   invoiceController.recordPayment(req, res)
+);
+router.post('/:id/confirm-paid', authenticateJWT, authorizeRoles('RECEPTIONIST', 'ADMIN'), (req, res) =>
+  invoiceController.confirmPaid(req, res)
 );
 
 // ─── HỦY HÓA ĐƠN (Admin) ────────────────────────────────────────────────────

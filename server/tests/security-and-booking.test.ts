@@ -850,3 +850,143 @@ test('11. Auto-creates invoice from appointment service / treatments when comple
     (mailService as any).sendInvoiceEmail = originalSendInvoiceEmail;
   }
 });
+
+test('12. Patient reports VietQR transfer and Receptionist confirms full payment -> PAID + receipt email', async () => {
+  const originalGetConnection = pool.getConnection.bind(pool);
+  const originalExecute = pool.execute.bind(pool);
+  const originalSendInvoiceEmail = mailService.sendInvoiceEmail.bind(mailService);
+
+  let invoiceStatus = 'PENDING';
+  let paidAmount = 500000;
+  let insertedPaymentAmount = 0;
+  let auditActionLogged: string | null = null;
+  const emailPayloads: any[] = [];
+
+  try {
+    (mailService as any).sendInvoiceEmail = async (payload: any) => {
+      emailPayloads.push(payload);
+      return { sent: true, mode: 'brevo' };
+    };
+
+    (pool as any).execute = async (sql: string, params: any[] = []) => {
+      if (sql.includes('SELECT id FROM patients WHERE user_id = ?')) {
+        return params[0] === 999 ? [[{ id: 77 }], []] : [[{ id: 88 }], []];
+      }
+      if (sql.includes('SELECT id, patient_id, invoice_number, status FROM invoices')) {
+        return [[{ id: 600, patient_id: 88, invoice_number: 'INV-202612-600XYZ', status: invoiceStatus }], []];
+      }
+      if (sql.includes('FROM invoices i') && sql.includes('COALESCE(NULLIF(TRIM(p.email)')) {
+        return [
+          [
+            {
+              id: 600,
+              invoice_number: 'INV-202612-600XYZ',
+              patient_code: 'BN-2026-0088',
+              patient_name: 'Nguyễn Thị Hoa',
+              patient_email: 'hoa.patient@gmail.com',
+              subtotal: 2000000,
+              discount_amount: 0,
+              total_amount: 2000000,
+              paid_amount: paidAmount,
+              status: invoiceStatus,
+            },
+          ],
+          [],
+        ];
+      }
+      if (sql.includes('FROM invoices i')) {
+        return [
+          [
+            {
+              id: 600,
+              invoice_number: 'INV-202612-600XYZ',
+              patient_id: 88,
+              total_amount: 2000000,
+              paid_amount: paidAmount,
+              status: invoiceStatus,
+              patient_code: 'BN-2026-0088',
+              patient_name: 'Nguyễn Thị Hoa',
+              patient_phone: '0909123456',
+              transfer_reported_ref: 'FT998877',
+            },
+          ],
+          [],
+        ];
+      }
+      if (sql.includes('FROM invoice_items ii')) {
+        return [[{ id: 1, description: 'Bọc sứ', quantity: 1, unit_price: 2000000, total_amount: 2000000 }], []];
+      }
+      if (sql.includes('FROM payments p')) {
+        return [[], []];
+      }
+      return [{ affectedRows: 1 }, []];
+    };
+
+    (pool as any).getConnection = async () => ({
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      release: () => {},
+      execute: async (sql: string, params: any[] = []) => {
+        if (sql.includes('FROM invoices') && sql.includes('FOR UPDATE')) {
+          return [
+            [
+              {
+                id: 600,
+                invoice_number: 'INV-202612-600XYZ',
+                encounter_id: 55,
+                total_amount: 2000000,
+                paid_amount: paidAmount,
+                status: invoiceStatus,
+                transfer_reported_ref: 'FT998877',
+              },
+            ],
+            [],
+          ];
+        }
+        if (sql.includes('INSERT INTO payments')) {
+          insertedPaymentAmount = Number(params[1]);
+          return [{ insertId: 12 }, []];
+        }
+        if (sql.includes("UPDATE invoices") && sql.includes("status = 'PAID'")) {
+          invoiceStatus = 'PAID';
+          paidAmount = 2000000;
+          return [{ affectedRows: 1 }, []];
+        }
+        if (sql.includes('INSERT INTO audit_logs')) {
+          auditActionLogged = 'PAYMENT_CONFIRMED';
+          return [{ insertId: 1 }, []];
+        }
+        return [{ affectedRows: 1 }, []];
+      },
+    });
+
+    // Other patient cannot report transfer (403)
+    await assert.rejects(
+      () => invoiceService.reportTransferByPatient(600, 999, 'FT111'),
+      (err: any) => err.statusCode === 403
+    );
+
+    // Owner patient reports transfer
+    await invoiceService.reportTransferByPatient(600, 880, 'FT998877');
+
+    // Receptionist clicks "Đã thanh toán" -> pays remaining 1,500,000, marks PAID, audits, emails PAID receipt
+    const confirmed = await invoiceService.confirmFullPayment(600, 2, { method: 'TRANSFER' });
+    assert.equal(insertedPaymentAmount, 1500000);
+    assert.equal(confirmed.status, 'PAID');
+    assert.equal(confirmed.paid_amount, 2000000);
+    assert.equal(auditActionLogged, 'PAYMENT_CONFIRMED');
+    assert.equal(emailPayloads.length, 1);
+    assert.equal(emailPayloads[0].status, 'PAID');
+
+    // Confirming an already PAID invoice must reject
+    await assert.rejects(
+      () => invoiceService.confirmFullPayment(600, 2, { method: 'TRANSFER' }),
+      /Đã thanh toán/
+    );
+  } finally {
+    (pool as any).getConnection = originalGetConnection;
+    (pool as any).execute = originalExecute;
+    (mailService as any).sendInvoiceEmail = originalSendInvoiceEmail;
+  }
+});
