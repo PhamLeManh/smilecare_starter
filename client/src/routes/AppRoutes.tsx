@@ -36,6 +36,7 @@ import { AdminPatientsPage } from '../features/admin/AdminPatientsPage';
 import { AdminServicesPage } from '../features/admin/AdminServicesPage';
 import { AdminReportsPage } from '../features/admin/AdminReportsPage';
 import { AdminAuditLogsPage } from '../features/admin/AdminAuditLogsPage';
+import { BillingInvoicesPage } from '../features/invoices/BillingInvoicesPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -90,6 +91,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="queue" element={<ReceptionQueuePage />} />
         <Route path="schedule" element={<ReceptionSchedulePage />} />
         <Route path="patients" element={<ReceptionPatientsPage />} />
+        <Route path="billing" element={<BillingInvoicesPage />} />
         <Route path="profile" element={<PortalProfilePage />} />
       </Route>
 
@@ -123,6 +125,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="staff" element={<AdminStaffPage />} />
         <Route path="patients" element={<AdminPatientsPage />} />
         <Route path="services" element={<AdminServicesPage />} />
+        <Route path="invoices" element={<BillingInvoicesPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="audit-logs" element={<AdminAuditLogsPage />} />
         <Route path="profile" element={<PortalProfilePage />} />

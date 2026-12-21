@@ -51,6 +51,7 @@ export const PortalLayout: React.FC = () => {
             { to: '/reception/queue', label: 'Hàng Chờ Tiếp Đón', icon: <Clock size={18} /> },
             { to: '/reception/schedule', label: 'Lịch Khám Toàn Viện', icon: <Calendar size={18} /> },
             { to: '/reception/patients', label: 'Hồ Sơ & Đặt Tại Quầy', icon: <Users size={18} /> },
+            { to: '/reception/billing', label: 'Thu Ngân & Hóa Đơn', icon: <DollarSign size={18} /> },
             { to: '/reception/profile', label: 'Trang Cá Nhân', icon: <User size={18} /> },
           ],
         };
@@ -80,6 +81,7 @@ export const PortalLayout: React.FC = () => {
             { to: '/admin/staff', label: 'Tài Khoản & Nhân Sự', icon: <UserCheck size={18} /> },
             { to: '/admin/patients', label: 'Tài Khoản Bệnh Nhân', icon: <Users size={18} /> },
             { to: '/admin/services', label: 'Dịch Vụ & Bảng Giá', icon: <DollarSign size={18} /> },
+            { to: '/admin/invoices', label: 'Hóa Đơn & Thu Ngân', icon: <FileText size={18} /> },
             { to: '/admin/reports', label: 'Báo Cáo Doanh Thu', icon: <Activity size={18} /> },
             { to: '/admin/audit-logs', label: 'Nhật Ký Hệ Thống', icon: <ShieldCheck size={18} /> },
           ],

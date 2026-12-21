@@ -323,37 +323,112 @@ export const MyRecordsPage: React.FC = () => {
               </p>
             </div>
           ) : (
-            invoices.map((inv) => (
-              <div key={inv.id} className="glass-panel" style={{ padding: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <div>
-                    <strong style={{ fontSize: '1.05rem', color: '#0f172a' }}>{inv.invoice_number}</strong>
-                    <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
-                      Ngày lập: {String(inv.created_at || '').slice(0, 10)} • Đã thanh toán: {formatCurrencyVND(inv.paid_amount)} / {formatCurrencyVND(inv.total_amount)}
+            invoices.map((inv) => {
+              const remaining = Math.max(0, Number(inv.total_amount || 0) - Number(inv.paid_amount || 0));
+              const isPaid = inv.status === 'PAID' || remaining <= 0;
+              return (
+                <div key={inv.id} className="glass-panel" style={{ padding: '1.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.85rem', marginBottom: '1rem' }}>
+                    <div>
+                      <strong style={{ fontSize: '1.1rem', color: '#0f172a' }}>{inv.invoice_number}</strong>
+                      <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                        Ngày lập: {String(inv.created_at || '').slice(0, 10)}
+                        {inv.dentist_name ? ` • Bác sĩ: ${inv.dentist_name}` : ''}
+                      </div>
                     </div>
-                  </div>
-                  <span
-                    className={
-                      inv.status === 'PAID'
-                        ? 'badge badge-success'
+                    <span
+                      className={
+                        inv.status === 'PAID'
+                          ? 'badge badge-success'
+                          : inv.status === 'PARTIAL'
+                          ? 'badge badge-warning'
+                          : inv.status === 'CANCELLED'
+                          ? 'badge badge-danger'
+                          : 'badge badge-warning'
+                      }
+                    >
+                      {inv.status === 'PAID'
+                        ? 'Đã thanh toán'
                         : inv.status === 'PARTIAL'
-                        ? 'badge badge-warning'
+                        ? 'Thanh toán một phần'
                         : inv.status === 'CANCELLED'
-                        ? 'badge badge-danger'
-                        : 'badge badge-info'
-                    }
-                  >
-                    {inv.status === 'PAID'
-                      ? 'Đã thanh toán'
-                      : inv.status === 'PARTIAL'
-                      ? 'Thanh toán một phần'
-                      : inv.status === 'CANCELLED'
-                      ? 'Đã hủy'
-                      : 'Chờ thanh toán'}
-                  </span>
+                        ? 'Đã hủy'
+                        : 'Chờ thanh toán'}
+                    </span>
+                  </div>
+
+                  <div className={isPaid ? '' : 'grid grid-cols-2 gap-6'} style={{ alignItems: 'center' }}>
+                    <div>
+                      {inv.diagnosis && (
+                        <div style={{ fontSize: '0.85rem', color: '#334155', marginBottom: '0.65rem' }}>
+                          <strong>Chẩn đoán:</strong> {inv.diagnosis}
+                        </div>
+                      )}
+
+                      {Array.isArray(inv.items) && inv.items.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.85rem' }}>
+                          {inv.items.map((it: any) => (
+                            <div
+                              key={it.id}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                gap: '0.5rem',
+                                padding: '0.5rem 0.75rem',
+                                borderRadius: '6px',
+                                background: '#f8fafc',
+                                border: '1px solid #e2e8f0',
+                                fontSize: '0.84rem',
+                              }}
+                            >
+                              <span>
+                                {it.description}
+                                {it.tooth_code ? ` (Răng ${it.tooth_code})` : ''} × {it.quantity}
+                              </span>
+                              <strong style={{ color: '#0d9488' }}>{formatCurrencyVND(it.total_amount)}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div style={{ fontSize: '0.88rem', lineHeight: 1.8 }}>
+                        <div>
+                          Tổng tiền hóa đơn: <strong style={{ color: '#0f172a' }}>{formatCurrencyVND(inv.total_amount)}</strong>
+                        </div>
+                        <div>
+                          Đã thanh toán: <strong style={{ color: '#10b981' }}>{formatCurrencyVND(inv.paid_amount)}</strong>
+                        </div>
+                        {!isPaid && inv.status !== 'CANCELLED' && (
+                          <div>
+                            Số tiền cần thanh toán:{' '}
+                            <strong style={{ color: '#d97706', fontSize: '1rem' }}>{formatCurrencyVND(remaining)}</strong>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {!isPaid && inv.status !== 'CANCELLED' && (
+                      <div style={{ textAlign: 'center', background: '#f0fdfa', border: '1.5px dashed #0d9488', borderRadius: '12px', padding: '1rem' }}>
+                        <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#0f766e', marginBottom: '0.25rem' }}>
+                          QUÉT MÃ VIETQR ĐỂ THANH TOÁN
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#475569', marginBottom: '0.65rem' }}>
+                          Nội dung CK: <strong>{inv.invoice_number}</strong> • Số tiền: <strong style={{ color: '#0d9488' }}>{formatCurrencyVND(remaining)}</strong>
+                        </div>
+                        <img
+                          src="/images/payment-qr.png"
+                          alt={`Mã VietQR thanh toán hóa đơn ${inv.invoice_number}`}
+                          style={{ width: '190px', maxWidth: '100%', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#ffffff', padding: '6px', margin: '0 auto' }}
+                        />
+                        <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.5rem' }}>
+                          Hệ thống cũng đã gửi bản sao hóa đơn &amp; mã QR này về Gmail của bạn.
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

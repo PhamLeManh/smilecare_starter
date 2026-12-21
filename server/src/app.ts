@@ -53,6 +53,15 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/uploads', express.static(uploadsDir));
 app.use('/uploads', express.static(uploadsDir));
 
+const serverAssetsDir = path.resolve(__dirname, 'assets');
+const clientPublicImagesDir = path.resolve(__dirname, '..', '..', 'client', 'public', 'images');
+if (fs.existsSync(serverAssetsDir)) {
+  app.use('/images', express.static(serverAssetsDir));
+}
+if (fs.existsSync(clientPublicImagesDir)) {
+  app.use('/images', express.static(clientPublicImagesDir));
+}
+
 if (env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }

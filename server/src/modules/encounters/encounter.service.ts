@@ -1,6 +1,7 @@
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { pool } from '../../database/db';
 import { AuthUser } from '../../shared/types';
+import { invoiceService } from '../invoices/invoice.service';
 
 export interface VitalSignsInput {
   bloodPressure?: string;
@@ -262,11 +263,17 @@ export class EncounterService {
       [encounterId]
     );
 
+    const [invoiceRows] = await pool.execute<RowDataPacket[]>(
+      `SELECT * FROM invoices WHERE encounter_id = ? AND status != 'CANCELLED' ORDER BY id DESC LIMIT 1`,
+      [encounterId]
+    );
+
     return {
       ...encounter,
       treatments,
       prescriptions,
       odontograms,
+      invoice: invoiceRows[0] || null,
     };
   }
 
@@ -317,7 +324,7 @@ export class EncounterService {
     return this.getEncounterById(encounterId);
   }
 
-  // 5. KẾT THÚC PHIÊN KHÁM
+  // 5. KẾT THÚC PHIÊN KHÁM (tự động lập hóa đơn & gửi QR về Gmail bệnh nhân)
   async completeEncounter(
     encounterId: number,
     dentistId: number | null,
@@ -328,6 +335,7 @@ export class EncounterService {
       clinicalNotes?: string;
       nextAppointmentNote?: string;
       completePendingTreatments?: boolean;
+      completedByUserId?: number | null;
     }
   ) {
     if (!data.diagnosis || !data.diagnosis.trim()) {
@@ -393,7 +401,18 @@ export class EncounterService {
       }
 
       await connection.commit();
-      return this.getEncounterById(encounterId);
+
+      const autoInvoice = await invoiceService.autoCreateAndNotifyForEncounter(
+        encounterId,
+        data.completedByUserId ?? null
+      );
+
+      const detail = await this.getEncounterById(encounterId);
+      return {
+        ...detail,
+        invoice: autoInvoice.invoice || detail.invoice || null,
+        invoiceEmailNotification: autoInvoice.emailNotification || null,
+      };
     } catch (err) {
       await connection.rollback();
       throw err;

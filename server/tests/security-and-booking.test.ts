@@ -682,3 +682,171 @@ test('10. Sends Gmail notification to patient when Doctor or Receptionist books 
     (mailService as any).sendAppointmentNotificationEmail = originalSendEmail;
   }
 });
+
+test('11. Auto-creates invoice from appointment service / treatments when completing encounter and emails QR invoice to patient Gmail', async () => {
+  const originalGetConnection = pool.getConnection.bind(pool);
+  const originalExecute = pool.execute.bind(pool);
+  const originalSendInvoiceEmail = mailService.sendInvoiceEmail.bind(mailService);
+
+  const invoiceEmailPayloads: any[] = [];
+  let createdInvoiceAmount = 0;
+
+  try {
+    (mailService as any).sendInvoiceEmail = async (payload: any) => {
+      invoiceEmailPayloads.push(payload);
+      return { sent: true, mode: 'brevo' };
+    };
+
+    (pool as any).getConnection = async () => ({
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      release: () => {},
+      execute: async (sql: string, params: any[] = []) => {
+        if (sql.includes('SELECT id, appointment_id, dentist_id, status FROM encounters')) {
+          return [[{ id: 55, appointment_id: 12, dentist_id: 3, status: 'IN_PROGRESS' }], []];
+        }
+        if (sql.includes('FROM encounters e') && sql.includes('LEFT JOIN appointments a')) {
+          return [
+            [
+              {
+                id: 55,
+                patient_id: 88,
+                appointment_id: 12,
+                status: 'COMPLETED',
+                appointment_service_id: 7,
+                appointment_service_name: 'Tẩy trắng răng Laser',
+                appointment_service_price: 2500000,
+              },
+            ],
+            [],
+          ];
+        }
+        if (sql.includes('SELECT id FROM invoices WHERE encounter_id')) {
+          return [[], []];
+        }
+        if (sql.includes('FROM treatments') && sql.includes("status = 'COMPLETED'")) {
+          return [[], []];
+        }
+        if (sql.includes('INSERT INTO treatments')) {
+          return [{ insertId: 901 }, []];
+        }
+        if (sql.includes('INSERT INTO invoices')) {
+          createdInvoiceAmount = Number(params[3]);
+          return [{ insertId: 500 }, []];
+        }
+        return [{ affectedRows: 1 }, []];
+      },
+    });
+
+    let invoiceCreatedYet = false;
+    (pool as any).execute = async (sql: string) => {
+      if (sql.includes('SELECT id FROM invoices WHERE encounter_id = ? AND status !=')) {
+        if (!invoiceCreatedYet) {
+          invoiceCreatedYet = true;
+          return [[], []];
+        }
+        return [[{ id: 500 }], []];
+      }
+      if (sql.includes('FROM invoices i') && sql.includes('COALESCE(NULLIF(TRIM(p.email)')) {
+        return [
+          [
+            {
+              id: 500,
+              invoice_number: 'INV-202612-055AB12',
+              patient_code: 'BN-2026-0088',
+              patient_name: 'Nguyễn Thị Hoa',
+              patient_email: 'hoa.patient@gmail.com',
+              diagnosis: 'Răng xỉn màu ngoại sinh',
+              dentist_name: 'ThS. BS. Nguyễn Hoàng Nam',
+              subtotal: 2500000,
+              discount_amount: 0,
+              total_amount: 2500000,
+              paid_amount: 0,
+              status: 'PENDING',
+            },
+          ],
+          [],
+        ];
+      }
+      if (sql.includes('FROM invoices i')) {
+        return [
+          [
+            {
+              id: 500,
+              invoice_number: 'INV-202612-055AB12',
+              patient_id: 88,
+              encounter_id: 55,
+              subtotal: 2500000,
+              discount_amount: 0,
+              total_amount: 2500000,
+              paid_amount: 0,
+              status: 'PENDING',
+              patient_code: 'BN-2026-0088',
+              patient_name: 'Nguyễn Thị Hoa',
+              patient_phone: '0909123456',
+            },
+          ],
+          [],
+        ];
+      }
+      if (sql.includes('FROM invoice_items ii')) {
+        return [
+          [
+            {
+              id: 1,
+              description: 'Tẩy trắng răng Laser',
+              quantity: 1,
+              unit_price: 2500000,
+              total_amount: 2500000,
+              tooth_code: null,
+              tooth_surface: null,
+            },
+          ],
+          [],
+        ];
+      }
+      if (sql.includes('FROM payments p')) {
+        return [[], []];
+      }
+      if (sql.includes('FROM encounters e')) {
+        return [
+          [
+            {
+              id: 55,
+              patient_id: 88,
+              dentist_id: 3,
+              status: 'COMPLETED',
+              diagnosis: 'Răng xỉn màu ngoại sinh',
+              patient_code: 'BN-2026-0088',
+              patient_name: 'Nguyễn Thị Hoa',
+              dentist_name: 'ThS. BS. Nguyễn Hoàng Nam',
+            },
+          ],
+          [],
+        ];
+      }
+      if (sql.includes('FROM invoices WHERE encounter_id')) {
+        return [[{ id: 500, invoice_number: 'INV-202612-055AB12', total_amount: 2500000, status: 'PENDING' }], []];
+      }
+      return [[], []];
+    };
+
+    const completed = await encounterService.completeEncounter(55, 3, false, {
+      diagnosis: 'Răng xỉn màu ngoại sinh',
+      completedByUserId: 10,
+    });
+
+    assert.equal(createdInvoiceAmount, 2500000);
+    assert.ok(completed.invoice, 'Expected auto-created invoice on completed encounter');
+    assert.equal(completed.invoiceEmailNotification?.sent, true);
+    assert.equal(invoiceEmailPayloads.length, 1);
+    assert.equal(invoiceEmailPayloads[0].toEmail, 'hoa.patient@gmail.com');
+    assert.equal(invoiceEmailPayloads[0].totalAmount, 2500000);
+    assert.equal(invoiceEmailPayloads[0].items[0].description, 'Tẩy trắng răng Laser');
+  } finally {
+    (pool as any).getConnection = originalGetConnection;
+    (pool as any).execute = originalExecute;
+    (mailService as any).sendInvoiceEmail = originalSendInvoiceEmail;
+  }
+});

@@ -344,7 +344,14 @@ export const DentistEncountersPage: React.FC = () => {
         }),
       });
       setSelectedEncounter(completed);
-      showToast('success', 'Đã ký điện tử & hoàn tất bệnh án thành công!');
+      const emailMsg = completed?.invoiceEmailNotification?.message;
+      const invCode = completed?.invoice?.invoice_number;
+      showToast(
+        'success',
+        invCode
+          ? `Đã ký điện tử bệnh án & tạo hóa đơn ${invCode}! ${emailMsg || ''}`
+          : 'Đã ký điện tử & hoàn tất bệnh án thành công!'
+      );
       fetchInitialData();
     } catch (err: any) {
       showToast('error', err.message || 'Không thể hoàn tất bệnh án');
@@ -978,16 +985,42 @@ export const DentistEncountersPage: React.FC = () => {
                   />
                 </div>
 
-                {!isLocked && (
+                {!isLocked ? (
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
                     <button type="button" onClick={handleSaveDraft} disabled={saving} className="btn btn-secondary">
                       <Save size={15} /> Lưu Nháp Chẩn Đoán
                     </button>
                     <button type="button" onClick={handleCompleteEncounter} disabled={saving} className="btn btn-primary">
-                      <CheckCircle2 size={15} /> Kết Thúc &amp; Ký Bệnh Án
+                      <CheckCircle2 size={15} /> Kết Thúc &amp; Xuất Hóa Đơn QR
                     </button>
                   </div>
-                )}
+                ) : selectedEncounter.invoice ? (
+                  <div style={{ marginTop: '1rem', padding: '1rem', borderRadius: '10px', background: '#f0fdfa', border: '1px solid #99f6e4', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <div>
+                      <div style={{ fontWeight: 800, color: '#0f766e', fontSize: '0.92rem' }}>
+                        Hóa đơn đã lập: {selectedEncounter.invoice.invoice_number} ({formatCurrencyVND(selectedEncounter.invoice.total_amount)})
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                        Trạng thái: {selectedEncounter.invoice.status === 'PAID' ? 'Đã thanh toán' : 'Chờ bệnh nhân thanh toán (kèm VietQR trong Hồ sơ & Gmail)'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ fontSize: '0.8rem' }}
+                      onClick={async () => {
+                        try {
+                          const res = await apiRequest<any>(`/invoices/${selectedEncounter.invoice.id}/send-email`, { method: 'POST' });
+                          showToast(res?.sent ? 'success' : 'error', res?.message || 'Đã gửi email hóa đơn');
+                        } catch (err: any) {
+                          showToast('error', err.message || 'Không thể gửi email hóa đơn');
+                        }
+                      }}
+                    >
+                      Gửi Lại Hóa Đơn QR Về Gmail
+                    </button>
+                  </div>
+                ) : null}
               </div>
 
               {/* Khối Thủ thuật điều trị */}

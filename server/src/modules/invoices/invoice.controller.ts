@@ -11,11 +11,26 @@ export class InvoiceController {
       if (!encounterId) return sendError(res, 'encounterId là bắt buộc', 400);
       const result = await invoiceService.createInvoiceFromEncounter(
         parseInt(encounterId),
-        req.user!.id
+        req.user!.id,
+        { sendEmail: true, allowServiceFallback: true }
       );
       return sendSuccess(res, result, 'Tạo hóa đơn thành công', 201);
     } catch (err: any) {
       return sendError(res, err.message, err.statusCode || 400);
+    }
+  }
+
+  // POST /api/invoices/:id/send-email — Gửi lại hóa đơn kèm VietQR về Gmail bệnh nhân
+  async resendInvoiceEmail(req: Request, res: Response): Promise<any> {
+    try {
+      const invoiceId = parseInt(req.params.id, 10);
+      if (isNaN(invoiceId) || invoiceId <= 0) {
+        return sendError(res, 'ID hóa đơn không hợp lệ', 400);
+      }
+      const emailResult = await invoiceService.sendInvoiceEmailNotification(invoiceId);
+      return sendSuccess(res, emailResult, emailResult.message);
+    } catch (err: any) {
+      return sendError(res, err.message, 400);
     }
   }
 

@@ -22,9 +22,12 @@ router.get('/:id', authenticateJWT, authorizeRoles('RECEPTIONIST', 'ADMIN', 'PAT
   invoiceController.getInvoiceById(req, res)
 );
 
-// ─── TẠO HÓA ĐƠN (Lễ tân, Admin) ────────────────────────────────────────────
-router.post('/', authenticateJWT, authorizeRoles('RECEPTIONIST', 'ADMIN'), (req, res) =>
+// ─── TẠO HÓA ĐƠN & GỬI EMAIL QR (Lễ tân, Bác sĩ, Admin) ──────────────────────
+router.post('/', authenticateJWT, authorizeRoles('RECEPTIONIST', 'DENTIST', 'ADMIN'), (req, res) =>
   invoiceController.createInvoice(req, res)
+);
+router.post('/:id/send-email', authenticateJWT, authorizeRoles('RECEPTIONIST', 'DENTIST', 'ADMIN'), (req, res) =>
+  invoiceController.resendInvoiceEmail(req, res)
 );
 
 // ─── GIẢM GIÁ (Admin) ────────────────────────────────────────────────────────

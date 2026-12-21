@@ -148,9 +148,20 @@ export class EncounterController {
         parseInt(req.params.id, 10),
         dentist?.id || null,
         isAdmin,
-        { diagnosis, treatmentPlan, clinicalNotes, nextAppointmentNote, completePendingTreatments }
+        {
+          diagnosis,
+          treatmentPlan,
+          clinicalNotes,
+          nextAppointmentNote,
+          completePendingTreatments,
+          completedByUserId: req.user!.id,
+        }
       );
-      return sendSuccess(res, result, 'Đã kết thúc phiên khám thành công');
+      const emailMsg = result?.invoiceEmailNotification?.message;
+      const responseMsg = result?.invoice
+        ? `Đã kết thúc phiên khám và tự động tạo hóa đơn ${result.invoice.invoice_number}${emailMsg ? `. ${emailMsg}` : ''}`
+        : 'Đã kết thúc phiên khám thành công';
+      return sendSuccess(res, result, responseMsg);
     } catch (err: any) {
       return sendError(res, err.message, err.statusCode || 400);
     }

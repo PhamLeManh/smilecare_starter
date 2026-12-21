@@ -229,6 +229,9 @@ export const ReceptionDashboard: React.FC = () => {
             <Link to="/reception/schedule" className="btn btn-secondary" style={{ justifyContent: 'center', padding: '0.75rem' }}>
               <Calendar size={16} /> Xem Toàn Bộ Lịch Hẹn Đã Đặt
             </Link>
+            <Link to="/reception/billing" className="btn btn-outline" style={{ justifyContent: 'center', padding: '0.75rem' }}>
+              Mở Quầy Thu Ngân &amp; Hóa Đơn (VietQR)
+            </Link>
           </div>
         </div>
       </div>
